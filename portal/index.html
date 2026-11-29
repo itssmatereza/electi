@@ -1281,6 +1281,14 @@ tbody tr:hover td { background: var(--off); }
       <button type="button" class="login-olvide" onclick="irALogin()">¿Ya tienes cuenta? Inicia sesión</button>
     </div>
 
+    <!-- El correo ya tenia cuenta (p. ej. creada por coordinacion y sin activar) -->
+    <div class="solo-existe" id="registro-existe">
+      <div class="login-title">Ya tienes una cuenta</div>
+      <div class="login-desc" id="reg-existe-txt"></div>
+      <button class="btn-login" onclick="irALogin(_regCorreoExiste)">Ir a iniciar sesión →</button>
+      <button type="button" class="login-olvide" onclick="reenviarCreacionClave()">Reenviar el correo</button>
+    </div>
+
     <div class="login-pie">
       <div class="login-pie-lbl">Un programa de</div>
       <img src="data:image/png;base64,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" alt="Unión Estudiantil" width="420" height="118">
@@ -1293,7 +1301,10 @@ tbody tr:hover td { background: var(--off); }
 </div>
 
 <style>
-.solo-registro { display: none; }
+.solo-registro, .solo-existe { display: none; }
+.login-box.modo-existe .solo-existe { display: block; }
+.login-box.modo-existe .solo-login, .login-box.modo-existe .solo-registro { display: none; }
+#reg-existe-txt { line-height: 1.6; margin-bottom: 18px; }
 .login-box.modo-registro .solo-registro { display: block; }
 .login-box.modo-registro .solo-login { display: none; }
 .reg-cupo { color: #fff; text-align: center; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 12px 14px; margin: 4px 0 18px; background: rgba(255,255,255,.06); }
@@ -2706,7 +2717,12 @@ window.fb = {
                                       function(){ quitar(); res(null); });
   }),
   signOut: () => signOut(auth),
-  resetPass: (e) => sendPasswordResetEmail(auth, e),
+  // Con url de retorno, el correo de Firebase termina con un boton que deja
+  // al alumno en el portal, listo para entrar con su contrasena nueva.
+  resetPass: async (e) => {
+    try { await sendPasswordResetEmail(auth, e, { url: window.location.origin + window.location.pathname, handleCodeInApp: false }); }
+    catch (x) { if (String(x && x.code).indexOf('unauthorized-continue-uri') !== -1 || String(x && x.code).indexOf('invalid-continue-uri') !== -1) await sendPasswordResetEmail(auth, e); else throw x; }
+  },
   googleProvider: new GoogleAuthProvider(),
   signInGoogle: async function() {
     const cred = await signInWithPopup(auth, this.googleProvider, browserPopupRedirectResolver);
@@ -8924,7 +8940,7 @@ function abrirBienvenida(sinPass) {
   document.getElementById('bv-p1-kicker').textContent = 'Paso 1 de 5';
   document.getElementById('bv-p1-titulo').textContent = 'Crea tu contraseña';
   document.getElementById('bv-p1-texto').textContent =
-    'La que usaste para entrar es temporal. Elige una nueva, solo tuya.';
+    'La que usaste para entrar es temporal. Elige una nueva, solo tuya. Si la acabas de crear por correo, puedes escribir la misma.';
   const a = state.alumnos[0] || {};
   const cfg = getConfig(a.sede);
   const cuota = cuotaDe(a), mat = matriculaDe(a), beca = a.beca || 0;
@@ -9430,8 +9446,9 @@ function bvEntrar() {
 const _regParams = new URLSearchParams(window.location.search);
 const _regCodigo = _regParams.get('registro') === 'nacional' ? (_regParams.get('c') || '') : '';
 
+let _regCorreoExiste = '';
 function irALogin(correo) {
-  document.querySelector('.login-box').classList.remove('modo-registro');
+  document.querySelector('.login-box').classList.remove('modo-registro', 'modo-existe');
   if (correo) document.getElementById('login-user').value = correo;
   try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
 }
@@ -9440,6 +9457,19 @@ function regError(msg) {
   const e = document.getElementById('reg-err');
   if (!msg) { e.style.display = 'none'; return; }
   e.textContent = msg; e.style.display = 'block';
+}
+
+async function reenviarCreacionClave(primera) {
+  const t = document.getElementById('reg-existe-txt');
+  const base = 'Encontramos una cuenta con <b></b>. ';
+  try {
+    await window.fb.resetPass(_regCorreoExiste);
+    t.innerHTML = base + 'Te enviamos un correo para que crees tu contraseña: ábrelo, crea tu contraseña y vuelve aquí para iniciar sesión y activar tu cupo.<br><br>Si ya recuerdas tu contraseña, inicia sesión directamente. Revisa también la carpeta de spam.';
+    if (!primera) toast('✓ Correo reenviado');
+  } catch (e) {
+    t.innerHTML = base + 'Inicia sesión con tu contraseña. Si no la tienes, pulsa «Reenviar el correo» o escribe a coordinación de ELECTI.';
+  }
+  const b = t.querySelector('b'); if (b) b.textContent = _regCorreoExiste;
 }
 
 async function registrarNacional() {
@@ -9465,10 +9495,15 @@ async function registrarNacional() {
     const c = (e && e.code) || '';
     btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
     if (c.indexOf('email-already-in-use') !== -1) {
-      irALogin(correo);
-      const err = document.getElementById('login-err');
-      err.textContent = 'Este correo ya tiene una cuenta en el portal. Inicia sesión con tu contraseña.';
-      err.style.display = 'block';
+      // El correo es lo que cruza: si coordinacion ya le habia creado la cuenta,
+      // no se duplica. Se le manda un correo para crear su contrasena y, al
+      // entrar, sigue la activacion de siempre con los datos que ya tenia.
+      _regCorreoExiste = correo;
+      document.querySelector('.login-box').classList.remove('modo-registro');
+      document.querySelector('.login-box').classList.add('modo-existe');
+      document.getElementById('reg-existe-txt').innerHTML = 'Encontramos una cuenta con <b></b>.';
+      document.querySelector('#reg-existe-txt b').textContent = correo;
+      await reenviarCreacionClave(true);
       return;
     }
     regError(c.indexOf('invalid-email') !== -1 ? 'Revisa tu correo electrónico.'
