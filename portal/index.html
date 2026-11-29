@@ -2170,7 +2170,7 @@ tbody tr:hover td { background: var(--off); }
         <p style="font-size:13px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
           Un enlace para que los invitados de provincia creen su propia cuenta. Ya viene con ELECTI Nacional,
           beca del 100 % y matrícula exenta, y no se puede cambiar. Si el correo ya existe, se le pide iniciar sesión.
-          Al generar uno nuevo o cerrar el registro, el enlace anterior deja de funcionar.</p>
+          Desactívalo cuando termines de registrar a todos; al activarlo de nuevo sirve el mismo enlace.</p>
         <div id="cfg-registro"></div>
       </div>
       <div class="card" style="max-width:620px;">
@@ -2837,6 +2837,20 @@ function sesionesDe(s) { return esNacional(s) ? MODALIDADES.NAC.sesiones : MODAL
 // de pago. Se aplica al cargar, asi los inscritos con el formato anterior
 // (martes y jueves con cuotas) pasan al nuevo y la proxima vez que
 // coordinacion guarde queda escrito en Firestore.
+// Los perfiles de alumno traen texto escrito por el propio alumno (activacion
+// y registro abierto), y muchas vistas del equipo lo pintan como HTML. Quitar
+// < > " y ` al cargar impide que un nombre como «<img onerror=…>» ejecute
+// codigo en la sesion de coordinacion. Ningun dato legitimo usa esos signos.
+function sinHTML(o) {
+  if (!o || typeof o !== 'object') return o;
+  Object.keys(o).forEach(function(k){
+    const v = o[k];
+    if (typeof v === 'string') o[k] = v.replace(/[<>"`]/g, '');
+    else if (v && typeof v === 'object' && !Array.isArray(v)) sinHTML(v);
+  });
+  return o;
+}
+
 function normalizarNacional(a) {
   if (a && esNacional(a.sede)) { a.beca = 100; a.matricula = 'exenta'; a.plan = 'mensual'; }
   return a;
@@ -3551,7 +3565,7 @@ async function cargarDatosAlumno(uid, previa) {
     Promise.resolve(cfgPrevio),
   ]);
   state.equipo = [];
-  state.alumnos = perfil ? [normalizarNacional(Object.assign({}, perfil, { username: uid }))] : [];
+  state.alumnos = perfil ? [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, { username: uid })))))] : [];
   state.pagos = {};
   if (misPagos) { const o = Object.assign({}, misPagos); delete o._id; state.pagos[uid] = o; }
   state.asistencia = {};
@@ -3603,7 +3617,7 @@ async function cargarDatos(rol, previa) {
   state.equipo  = listaUsuarios.filter(u => u.rol === 'dueno' || u.rol === 'admin' || u.rol === 'profesor')
                           .map(u => Object.assign({}, u, { username: u._id }));
   state.alumnos = listaUsuarios.filter(u => u.rol === 'alumno')
-                          .map(u => normalizarNacional(Object.assign({}, u, { username: u._id })));
+                          .map(u => normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, u, { username: u._id }))))));
   state.pagos = {};
   (pagos || []).forEach(p => { const o = Object.assign({}, p); delete o._id; state.pagos[p._id] = o; });
   state.asistencia = {};
@@ -9436,6 +9450,7 @@ async function registrarNacional() {
   regError('');
   if (nombre.split(' ').length < 2) { regError('Escribe tu nombre y apellido.'); return; }
   if (!ciudad) { regError('Escribe tu ciudad.'); return; }
+  if (/[<>"`&]/.test(nombre + ciudad)) { regError('Usa solo letras en tu nombre y ciudad.'); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { regError('Revisa tu correo electrónico.'); return; }
   if (p1.length < 6) { regError('La contraseña debe tener al menos 6 caracteres.'); return; }
   if (p1 !== p2) { regError('Las dos contraseñas no coinciden.'); return; }
@@ -9478,7 +9493,7 @@ async function registrarNacional() {
     await window.fb.borrarCuentaActual();
     btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
     regError(((e && e.code) || '').indexOf('permission') !== -1
-      ? 'Este enlace de registro ya no está activo. Pide uno nuevo a coordinación.'
+      ? 'Este enlace de registro no está activo. Escribe a coordinación de ELECTI.'
       : 'No se pudo guardar tu registro. Intenta de nuevo.');
     return;
   }
@@ -9489,8 +9504,14 @@ async function registrarNacional() {
 }
 
 // Configuracion: el enlace se lee solo al abrir esa pagina (una lectura).
+// config/registro = { nacional: <codigo>, activo: true|false }. Desactivar
+// conserva el codigo, asi el mismo enlace vuelve a servir al reactivarlo.
+// «Cambiar enlace» genera otro codigo y deja muerto el anterior.
 let _regConfig = null;
 function enlaceNacional(c) { return window.location.origin + window.location.pathname + '?registro=nacional&c=' + c; }
+function nuevoCodigo() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), function(b){ return 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]; }).join('');
+}
 async function cargarRegistroNacional() {
   const box = document.getElementById('cfg-registro');
   if (!box) return;
@@ -9498,33 +9519,46 @@ async function cargarRegistroNacional() {
     try { _regConfig = (await window.fb.getDoc('config', 'registro')) || {}; } catch (e) { _regConfig = {}; }
   }
   const c = _regConfig.nacional || '';
-  box.innerHTML = c
-    ? '<div style="font-size:13px;color:var(--gray);margin-bottom:8px;">Enlace activo:</div>' +
-      '<input type="text" readonly value="' + enlaceNacional(c) + '" onclick="this.select()" style="' + INPUT_ESTILO + 'background:var(--off);">' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
-        '<button class="btn btn-navy" onclick="copiarEnlaceNacional()">Copiar enlace</button>' +
-        '<button class="btn btn-ghost" onclick="generarEnlaceNacional()">Generar uno nuevo</button>' +
-        '<button class="btn btn-ghost" onclick="cerrarRegistroNacional()">Cerrar registro</button>' +
-      '</div>'
-    : '<div style="font-size:13px;color:var(--gray);margin-bottom:12px;">El registro está cerrado: no hay ningún enlace activo.</div>' +
-      '<button class="btn btn-navy" onclick="generarEnlaceNacional()">Generar enlace</button>';
+  const activo = !!(c && _regConfig.activo);
+  if (!c) {
+    box.innerHTML = '<div style="font-size:13px;color:var(--gray);margin-bottom:12px;">Todavía no hay enlace.</div>' +
+      '<button class="btn btn-navy" onclick="crearEnlaceNacional()">Crear enlace</button>';
+    return;
+  }
+  box.innerHTML =
+    '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">' +
+      '<span class="badge ' + (activo ? 'badge-green' : 'badge-red') + '">' + (activo ? '● Activo: se pueden registrar' : '● Desactivado: nadie se puede registrar') + '</span>' +
+    '</div>' +
+    '<input type="text" readonly value="' + enlaceNacional(c) + '" onclick="this.select()" style="' + INPUT_ESTILO + 'background:var(--off);">' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
+      '<button class="btn btn-navy" onclick="copiarEnlaceNacional()">Copiar enlace</button>' +
+      (activo
+        ? '<button class="btn btn-ghost" onclick="activarRegistroNacional(false)">Desactivar</button>'
+        : '<button class="btn btn-navy" onclick="activarRegistroNacional(true)">Activar</button>') +
+      '<button class="btn btn-ghost" onclick="cambiarEnlaceNacional()">Cambiar enlace</button>' +
+    '</div>';
 }
-async function guardarRegistroNacional(c) {
+async function guardarRegistroNacional(datos) {
   try {
-    await window.fb.setDoc('config', 'registro', { nacional: c, actualizado: new Date().toISOString(), por: quienSoy() });
-    _regConfig = { nacional: c };
+    const d = Object.assign({}, _regConfig || {}, datos, { actualizado: new Date().toISOString(), por: quienSoy() });
+    await window.fb.setDoc('config', 'registro', d);
+    _regConfig = d;
     cargarRegistroNacional();
     return true;
   } catch (e) { toast('⚠ No se pudo guardar. Revisa tu conexión o tus permisos.'); return false; }
 }
-async function generarEnlaceNacional() {
-  if (_regConfig && _regConfig.nacional && !confirm('El enlace anterior dejará de funcionar. ¿Generar uno nuevo?')) return;
-  const c = Array.from(crypto.getRandomValues(new Uint8Array(12)), function(b){ return 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]; }).join('');
-  if (await guardarRegistroNacional(c)) { registrar('config', 'Generó un enlace de registro de ELECTI Nacional'); toast('✓ Enlace listo'); }
+async function crearEnlaceNacional() {
+  if (await guardarRegistroNacional({ nacional: nuevoCodigo(), activo: true })) { registrar('config', 'Creó el enlace de registro de ELECTI Nacional'); toast('✓ Enlace listo y activo'); }
 }
-async function cerrarRegistroNacional() {
-  if (!confirm('Nadie más podrá registrarse con el enlace actual. ¿Cerrar el registro?')) return;
-  if (await guardarRegistroNacional('')) { registrar('config', 'Cerró el registro de ELECTI Nacional'); toast('Registro cerrado'); }
+async function activarRegistroNacional(on) {
+  if (await guardarRegistroNacional({ activo: !!on })) {
+    registrar('config', (on ? 'Activó' : 'Desactivó') + ' el registro de ELECTI Nacional');
+    toast(on ? '✓ Registro activo' : 'Registro desactivado');
+  }
+}
+async function cambiarEnlaceNacional() {
+  if (!confirm('El enlace actual dejará de funcionar para siempre y tendrás que enviar el nuevo. ¿Continuar?')) return;
+  if (await guardarRegistroNacional({ nacional: nuevoCodigo() })) { registrar('config', 'Cambió el enlace de registro de ELECTI Nacional'); toast('✓ Enlace nuevo listo'); }
 }
 function copiarEnlaceNacional() {
   const c = _regConfig && _regConfig.nacional;

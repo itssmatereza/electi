@@ -187,10 +187,24 @@ service cloud.firestore {
           && request.resource.data.plan == 'mensual'
           && request.resource.data.registroPropio == true
           && request.resource.data.claveCambiada == true
+          // Texto libre acotado: sin signos de HTML y con largo razonable.
+          && request.resource.data.name is string
+          && request.resource.data.name.matches('^[^<>"`&]{3,80}$')
+          && request.resource.data.ciudad is string
+          && request.resource.data.ciudad.matches('^[^<>"`&]{2,60}$')
+          && request.resource.data.initials is string
+          && request.resource.data.initials.size() <= 3
+          && request.resource.data.creadoT is string
+          && request.resource.data.creadoT.size() <= 40
+          // El enlace vigente y activo.
           && request.resource.data.codigoRegistro is string
           && request.resource.data.codigoRegistro.size() >= 8
-          && request.resource.data.codigoRegistro ==
-               get(/databases/$(database)/documents/config/registro).data.get('nacional', '');
+          && registroAbierto(request.resource.data.codigoRegistro);
+    }
+
+    function registroAbierto(codigo) {
+      return get(/databases/$(database)/documents/config/registro).data.get('activo', false) == true
+          && get(/databases/$(database)/documents/config/registro).data.get('nacional', '') == codigo;
     }
 
 
