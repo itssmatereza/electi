@@ -2106,7 +2106,7 @@ tbody tr:hover td { background: var(--off); }
         <p style="font-size:13px;color:var(--gray);line-height:1.7;">
           Cada persona puede entrar con <b style="color:var(--text);">correo y contraseña</b> o con <b style="color:var(--text);">Google</b>.
           Al crear una cuenta, el sistema envía un correo de verificación — es importante que la persona lo confirme,
-          porque protege su contraseña.<br><br>
+          porque protege su contraseña. Si no le llega, que revise spam o correo no deseado.<br><br>
           Si alguien entra con Google <b style="color:var(--text);">antes</b> de verificar su correo, Firebase elimina su contraseña
           y esa cuenta queda entrando solo con Google. Para devolverle el acceso por contraseña,
           usa <b style="color:var(--text);">"Restablecer clave"</b> en su fila: al definir una nueva, la contraseña vuelve a habilitarse.
@@ -3879,7 +3879,7 @@ async function olvidePass() {
   try {
     await window.fb.resetPass(email);
     err.style.display = 'none';
-    toast('✓ Te enviamos un correo para restablecer tu contraseña');
+    toast('✓ Te enviamos un correo para restablecer tu contraseña. Si no lo ves, revisa spam o correo no deseado.');
   } catch (e) {
     err.textContent = 'No se pudo enviar el correo. Verifica la dirección.';
     err.style.display = 'block';
@@ -6707,7 +6707,7 @@ async function addAlumno() {
       state.alumnos.push(nuevo);
       closeModal('modal-alumno');
       renderAlumnos();
-      toast('✓ Alumno creado — ya puede iniciar sesión');
+      toast('✓ Alumno creado — le llegó un correo de verificación; si no lo ve, que revise spam');
       // Si vino de una postulación, queda enlazada para no crearla dos veces
       if (posCuentaPara) { const pid = posCuentaPara; posCuentaPara = ''; guardarSegPos(pid, { cuenta: uidCreado }); }
     } catch (e) {
@@ -7041,7 +7041,7 @@ async function addMiembro() {
     closeModal('modal-miembro');
     renderEquipo();
     registrar('equipo', 'Creó la cuenta de ' + name + ' como ' + (NOMBRE_ROL[rol] || rol), name);
-    toast('✓ Cuenta creada — ya puede iniciar sesión');
+    toast('✓ Cuenta creada — le llegó un correo de verificación; si no lo ve, que revise spam');
   } catch (e) {
     if (uidCreado) await window.fb.cancelarUsuarioAuth();
     const c = e && e.code ? e.code : '';
@@ -7052,7 +7052,7 @@ async function addMiembro() {
 async function resetMiembro(email) {
   const objetivo = state.equipo.find(m => m.email === email);
   if (objetivo && !puedeGestionarA(objetivo)) { toast('No tienes permisos sobre esa cuenta'); return; }
-  try { await window.fb.resetPass(email); toast('✓ Correo de restablecimiento enviado a ' + email); }
+  try { await window.fb.resetPass(email); toast('✓ Correo de restablecimiento enviado a ' + email + '. Dile que revise también spam.'); }
   catch (e) { toast('No se pudo enviar el correo'); }
 }
 
@@ -9464,7 +9464,7 @@ async function reenviarCreacionClave(primera) {
   const base = 'Encontramos una cuenta con <b></b>. ';
   try {
     await window.fb.resetPass(_regCorreoExiste);
-    t.innerHTML = base + 'Te enviamos un correo para que crees tu contraseña: ábrelo, crea tu contraseña y vuelve aquí para iniciar sesión y activar tu cupo.<br><br>Si ya recuerdas tu contraseña, inicia sesión directamente. Revisa también la carpeta de spam.';
+    t.innerHTML = base + 'Te enviamos un correo para que crees tu contraseña: ábrelo, crea tu contraseña y vuelve aquí para iniciar sesión y activar tu cupo.<br><br>Si no lo ves en unos minutos, <b>revisa spam o correo no deseado</b>. Si ya recuerdas tu contraseña, inicia sesión directamente.';
     if (!primera) toast('✓ Correo reenviado');
   } catch (e) {
     t.innerHTML = base + 'Inicia sesión con tu contraseña. Si no la tienes, pulsa «Reenviar el correo» o escribe a coordinación de ELECTI.';
@@ -9536,6 +9536,7 @@ async function registrarNacional() {
   btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
   const ok = await entrarConPerfil(user.uid, correo, document.getElementById('reg-err'), false, perfil);
   if (!ok) irALogin(correo);
+  else toast('✓ Cuenta creada. Te enviamos un correo para verificarla: si no lo ves, revisa spam o correo no deseado.');
 }
 
 // Configuracion: el enlace se lee solo al abrir esa pagina (una lectura).
