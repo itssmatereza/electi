@@ -164,6 +164,36 @@ service cloud.firestore {
     }
 
 
+    // ─── Registro abierto de ELECTI Nacional ───
+    //
+    // El invitado crea su cuenta con el enlace que comparte coordinación.
+    // Solo puede escribir su propio perfil, una vez, con la modalidad y la
+    // beca fijas, y con el código vigente en config/registro. Cambiar o
+    // vaciar ese código desde el portal invalida el enlace anterior.
+
+    function registroNacional(uid) {
+      return autenticado()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly([
+               'rol', 'username', 'name', 'initials', 'email', 'correo', 'ciudad',
+               'sede', 'beca', 'matricula', 'plan',
+               'registroPropio', 'claveCambiada', 'creadoT', 'codigoRegistro'])
+          && request.resource.data.rol == 'alumno'
+          && request.resource.data.username == uid
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.sede == 'NAC'
+          && request.resource.data.beca == 100
+          && request.resource.data.matricula == 'exenta'
+          && request.resource.data.plan == 'mensual'
+          && request.resource.data.registroPropio == true
+          && request.resource.data.claveCambiada == true
+          && request.resource.data.codigoRegistro is string
+          && request.resource.data.codigoRegistro.size() >= 8
+          && request.resource.data.codigoRegistro ==
+               get(/databases/$(database)/documents/config/registro).data.get('nacional', '');
+    }
+
+
     // ═══════════════ USUARIOS ═══════════════
 
     match /usuarios/{uid} {
@@ -190,7 +220,7 @@ service cloud.firestore {
           && esAdmin()
           && request.resource.data.get('rol', '') == 'alumno'
           && !request.resource.data.keys().hasAny(['permisos'])
-        );
+        ) || registroNacional(uid);
 
       allow update: if autenticado()
         && (

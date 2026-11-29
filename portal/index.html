@@ -1218,6 +1218,7 @@ tbody tr:hover td { background: var(--off); }
       <div class="login-logo-sub">Portal institucional</div>
     </div>
 
+    <div class="solo-login">
     <div class="login-title">Bienvenido de vuelta</div>
     <div class="login-desc" id="login-ciclo">Portal del programa</div>
 
@@ -1241,6 +1242,44 @@ tbody tr:hover td { background: var(--off); }
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.09A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.43.34-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.77.43 3.45 1.18 4.93z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.82 6.07l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"/></svg>
       Continuar con Google
     </button>
+    </div>
+
+    <!-- Registro abierto de ELECTI Nacional (enlace con codigo de invitacion) -->
+    <div class="solo-registro" id="registro-box">
+      <div class="login-title">Crea tu cuenta</div>
+      <div class="login-desc">Registro para estudiantes invitados de provincia</div>
+      <div class="reg-cupo">
+        <div class="reg-cupo-lbl">ELECTI Nacional</div>
+        <div class="reg-cupo-num">Becado al 100 %</div>
+        <div class="reg-cupo-sub">Martes por Zoom · cubre matrícula y cuotas</div>
+      </div>
+      <div class="field">
+        <label>Nombre completo</label>
+        <input type="text" id="reg-nombre" placeholder="Nombres y apellidos" autocomplete="name">
+      </div>
+      <div class="field">
+        <label>Ciudad</label>
+        <input type="text" id="reg-ciudad" placeholder="Ej: Ambato" autocomplete="address-level2">
+      </div>
+      <div class="field">
+        <label>Correo electrónico</label>
+        <input type="email" id="reg-correo" placeholder="tucorreo@ejemplo.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label>Contraseña</label>
+        <div class="pass-wrap">
+          <input type="password" id="reg-pass1" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+          <button type="button" class="pass-eye" aria-label="Mostrar contraseña" aria-pressed="false" onclick="togglePass('reg-pass1', this)"></button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Repite la contraseña</label>
+        <input type="password" id="reg-pass2" placeholder="••••••••" autocomplete="new-password">
+      </div>
+      <div class="login-err" id="reg-err"></div>
+      <button class="btn-login" id="btn-registro" onclick="registrarNacional()">Crear mi cuenta →</button>
+      <button type="button" class="login-olvide" onclick="irALogin()">¿Ya tienes cuenta? Inicia sesión</button>
+    </div>
 
     <div class="login-pie">
       <div class="login-pie-lbl">Un programa de</div>
@@ -1252,6 +1291,16 @@ tbody tr:hover td { background: var(--off); }
 
   </div>
 </div>
+
+<style>
+.solo-registro { display: none; }
+.login-box.modo-registro .solo-registro { display: block; }
+.login-box.modo-registro .solo-login { display: none; }
+.reg-cupo { color: #fff; text-align: center; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 12px 14px; margin: 4px 0 18px; background: rgba(255,255,255,.06); }
+.reg-cupo-lbl { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+.reg-cupo-num { font-size: 22px; font-weight: 800; margin: 2px 0; }
+.reg-cupo-sub { font-size: 12.5px; opacity: .8; }
+</style>
 
 <!-- ═══════ BIENVENIDA / ACTIVACIÓN DE CUPO ═══════ -->
 <style>
@@ -2117,6 +2166,14 @@ tbody tr:hover td { background: var(--off); }
         <div style="margin-top:18px;"><button class="btn btn-navy" onclick="guardarBloques()">Guardar calendarios</button></div>
       </div>
       <div class="card" style="max-width:620px;">
+        <div class="card-head"><div class="card-title">Registro abierto · ELECTI Nacional</div></div>
+        <p style="font-size:13px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
+          Un enlace para que los invitados de provincia creen su propia cuenta. Ya viene con ELECTI Nacional,
+          beca del 100 % y matrícula exenta, y no se puede cambiar. Si el correo ya existe, se le pide iniciar sesión.
+          Al generar uno nuevo o cerrar el registro, el enlace anterior deja de funcionar.</p>
+        <div id="cfg-registro"></div>
+      </div>
+      <div class="card" style="max-width:620px;">
         <div class="card-head"><div class="card-title">Limpiar asistencias de prueba</div></div>
         <p style="font-size:13px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
           Borra todas las sesiones de asistencia <b>anteriores</b> a la fecha que elijas. Sirve para dejar
@@ -2689,6 +2746,18 @@ window.fb = {
     return cred.user.uid;
   },
   metodosDe: (email) => fetchSignInMethodsForEmail(auth, email),
+  // Registro abierto de ELECTI Nacional: la cuenta se crea en la sesion
+  // principal, porque es el propio alumno quien se registra.
+  registrarAlumno: async (email, pass) => {
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    try {
+      await sendEmailVerification(cred.user, { url: window.location.origin + window.location.pathname, handleCodeInApp: false });
+    } catch (e) { try { await sendEmailVerification(cred.user); } catch (e2) {} }
+    return cred.user;
+  },
+  borrarCuentaActual: async () => {
+    try { await deleteUser(auth.currentUser); } catch (e) { try { await signOut(auth); } catch (e2) {} }
+  },
   confirmarUsuarioAuth: () => signOut(authSec),
   cancelarUsuarioAuth: async () => {
     if (authSec.currentUser) { try { await deleteUser(authSec.currentUser); } catch (e) { try { await signOut(authSec); } catch(e2){} } }
@@ -3502,6 +3571,7 @@ async function cargarDatos(rol, previa) {
   const leerPagos=tienePermiso('pagos');
   _cargaCompleta = false;
   _historialAsistencia = false;
+  _regConfig = null;
   Object.keys(_leidoEn).forEach(function(k){ delete _leidoEn[k]; });
   const bh = document.getElementById('btn-historial-completo'); if (bh) bh.style.display = '';
   _erroresCarga = [];
@@ -3845,7 +3915,7 @@ async function entrarConPerfil(uid, email, err, esGoogle, perfilLeido, previaLan
   else await cargarDatos(perfil.rol, previa);
   faseLogin('');
   // Primer ingreso de un alumno: antes del portal va la pantalla de admision.
-  if (onboardingPendiente(perfil) && !esGoogle) { abrirBienvenida(); return true; }
+  if (onboardingPendiente(perfil) && !esGoogle) { abrirBienvenida(!!perfil.registroPropio); return true; }
   if (onboardingPendiente(perfil) && esGoogle) {
     // Con Google no hay contrasena temporal que cambiar, pero la pantalla de
     // felicitacion se muestra igual: lo unico que se omite es el paso 1.
@@ -7046,6 +7116,7 @@ function renderConfig() {
     document.getElementById(id).onchange = previewConfig;
   });
   renderBloques();
+  cargarRegistroNacional();
 }
 
 const INPUT_ESTILO = "width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;";
@@ -9335,6 +9406,135 @@ function bvEntrar() {
   launchApp();
 }
 
+// ─── REGISTRO ABIERTO · ELECTI NACIONAL ───
+//
+// Enlace: /portal/?registro=nacional&c=<codigo>. El codigo vive en
+// config/registro (campo 'nacional') y las reglas de Firestore lo exigen
+// al crear el perfil, junto con sede NAC, beca 100 y matricula exenta: nadie
+// puede registrarse con otros valores ni sin el enlace vigente. Cambiar el
+// codigo desde Configuracion invalida el enlace anterior.
+const _regParams = new URLSearchParams(window.location.search);
+const _regCodigo = _regParams.get('registro') === 'nacional' ? (_regParams.get('c') || '') : '';
+
+function irALogin(correo) {
+  document.querySelector('.login-box').classList.remove('modo-registro');
+  if (correo) document.getElementById('login-user').value = correo;
+  try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+}
+
+function regError(msg) {
+  const e = document.getElementById('reg-err');
+  if (!msg) { e.style.display = 'none'; return; }
+  e.textContent = msg; e.style.display = 'block';
+}
+
+async function registrarNacional() {
+  const nombre = document.getElementById('reg-nombre').value.trim().replace(/\s+/g, ' ');
+  const ciudad = document.getElementById('reg-ciudad').value.trim();
+  const correo = document.getElementById('reg-correo').value.trim().toLowerCase();
+  const p1 = document.getElementById('reg-pass1').value, p2 = document.getElementById('reg-pass2').value;
+  regError('');
+  if (nombre.split(' ').length < 2) { regError('Escribe tu nombre y apellido.'); return; }
+  if (!ciudad) { regError('Escribe tu ciudad.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { regError('Revisa tu correo electrónico.'); return; }
+  if (p1.length < 6) { regError('La contraseña debe tener al menos 6 caracteres.'); return; }
+  if (p1 !== p2) { regError('Las dos contraseñas no coinciden.'); return; }
+  if (!_regCodigo) { regError('Este enlace de registro no es válido. Pide uno nuevo a coordinación.'); return; }
+
+  const btn = document.getElementById('btn-registro');
+  btn.disabled = true; btn.textContent = 'Creando tu cuenta…';
+  let user = null;
+  try {
+    user = await window.fb.registrarAlumno(correo, p1);
+  } catch (e) {
+    const c = (e && e.code) || '';
+    btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
+    if (c.indexOf('email-already-in-use') !== -1) {
+      irALogin(correo);
+      const err = document.getElementById('login-err');
+      err.textContent = 'Este correo ya tiene una cuenta en el portal. Inicia sesión con tu contraseña.';
+      err.style.display = 'block';
+      return;
+    }
+    regError(c.indexOf('invalid-email') !== -1 ? 'Revisa tu correo electrónico.'
+      : c.indexOf('weak-password') !== -1 ? 'Elige una contraseña más segura.'
+      : c.indexOf('network') !== -1 ? 'Sin conexión. Revisa tu internet e intenta de nuevo.'
+      : 'No se pudo crear tu cuenta. Intenta de nuevo.');
+    return;
+  }
+
+  // Una sola escritura: el perfil con la modalidad y la beca ya fijadas.
+  const perfil = {
+    rol: 'alumno', username: user.uid, name: nombre,
+    initials: nombre.split(' ').map(function(n){ return n[0]; }).join('').slice(0, 2).toUpperCase(),
+    email: correo, correo: correo, ciudad: ciudad,
+    sede: 'NAC', beca: 100, matricula: 'exenta', plan: 'mensual',
+    registroPropio: true, claveCambiada: true,
+    creadoT: new Date().toISOString(), codigoRegistro: _regCodigo,
+  };
+  try {
+    await window.fb.setDoc('usuarios', user.uid, perfil);
+  } catch (e) {
+    await window.fb.borrarCuentaActual();
+    btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
+    regError(((e && e.code) || '').indexOf('permission') !== -1
+      ? 'Este enlace de registro ya no está activo. Pide uno nuevo a coordinación.'
+      : 'No se pudo guardar tu registro. Intenta de nuevo.');
+    return;
+  }
+  try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+  btn.disabled = false; btn.textContent = 'Crear mi cuenta →';
+  const ok = await entrarConPerfil(user.uid, correo, document.getElementById('reg-err'), false, perfil);
+  if (!ok) irALogin(correo);
+}
+
+// Configuracion: el enlace se lee solo al abrir esa pagina (una lectura).
+let _regConfig = null;
+function enlaceNacional(c) { return window.location.origin + window.location.pathname + '?registro=nacional&c=' + c; }
+async function cargarRegistroNacional() {
+  const box = document.getElementById('cfg-registro');
+  if (!box) return;
+  if (_regConfig === null) {
+    try { _regConfig = (await window.fb.getDoc('config', 'registro')) || {}; } catch (e) { _regConfig = {}; }
+  }
+  const c = _regConfig.nacional || '';
+  box.innerHTML = c
+    ? '<div style="font-size:13px;color:var(--gray);margin-bottom:8px;">Enlace activo:</div>' +
+      '<input type="text" readonly value="' + enlaceNacional(c) + '" onclick="this.select()" style="' + INPUT_ESTILO + 'background:var(--off);">' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
+        '<button class="btn btn-navy" onclick="copiarEnlaceNacional()">Copiar enlace</button>' +
+        '<button class="btn btn-ghost" onclick="generarEnlaceNacional()">Generar uno nuevo</button>' +
+        '<button class="btn btn-ghost" onclick="cerrarRegistroNacional()">Cerrar registro</button>' +
+      '</div>'
+    : '<div style="font-size:13px;color:var(--gray);margin-bottom:12px;">El registro está cerrado: no hay ningún enlace activo.</div>' +
+      '<button class="btn btn-navy" onclick="generarEnlaceNacional()">Generar enlace</button>';
+}
+async function guardarRegistroNacional(c) {
+  try {
+    await window.fb.setDoc('config', 'registro', { nacional: c, actualizado: new Date().toISOString(), por: quienSoy() });
+    _regConfig = { nacional: c };
+    cargarRegistroNacional();
+    return true;
+  } catch (e) { toast('⚠ No se pudo guardar. Revisa tu conexión o tus permisos.'); return false; }
+}
+async function generarEnlaceNacional() {
+  if (_regConfig && _regConfig.nacional && !confirm('El enlace anterior dejará de funcionar. ¿Generar uno nuevo?')) return;
+  const c = Array.from(crypto.getRandomValues(new Uint8Array(12)), function(b){ return 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]; }).join('');
+  if (await guardarRegistroNacional(c)) { registrar('config', 'Generó un enlace de registro de ELECTI Nacional'); toast('✓ Enlace listo'); }
+}
+async function cerrarRegistroNacional() {
+  if (!confirm('Nadie más podrá registrarse con el enlace actual. ¿Cerrar el registro?')) return;
+  if (await guardarRegistroNacional('')) { registrar('config', 'Cerró el registro de ELECTI Nacional'); toast('Registro cerrado'); }
+}
+function copiarEnlaceNacional() {
+  const c = _regConfig && _regConfig.nacional;
+  if (!c) return;
+  const t = enlaceNacional(c);
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+    function(){ toast('✓ Enlace copiado'); },
+    function(){ prompt('Copia el enlace:', t); });
+}
+
 async function iniciarPortal() {
   faseLogin('Restaurando tu sesión...');
   // Si veniamos de un redirect de Google, ese camino ya deja el portal abierto.
@@ -9355,7 +9555,8 @@ async function iniciarPortal() {
   let perfil = null;
   try {
     perfil = await window.fb.getDoc('usuarios', u.uid);
-    if (perfil && (onboardingPendiente(perfil) || clavePendiente(perfil))) {
+    // Quien se registro solo ya eligio su contrasena: puede retomar la activacion.
+    if (perfil && ((onboardingPendiente(perfil) && !perfil.registroPropio) || clavePendiente(perfil))) {
       await window.fb.signOut();
       faseLogin('');
       err.textContent = 'Vuelve a iniciar sesión con la contraseña que te dio coordinación para terminar de activar tu cuenta.';
@@ -9367,6 +9568,7 @@ async function iniciarPortal() {
   const ok = await entrarConPerfil(u.uid, u.email, err, false, perfil, previa);
   if (!ok) faseLogin('');
 }
+if (_regCodigo) document.querySelector('.login-box').classList.add('modo-registro');
 if (window.fb) iniciarPortal();
 else {
   window.addEventListener('fb-ready', iniciarPortal);
