@@ -33,6 +33,11 @@
 /online/*                 /quito/            302
 /en-linea                 /quito/            302
 
+# ── Inauguración 6.ª generación (28 nov 2026): evento terminado,
+#    la página de reservas ya no existe.
+/inauguracion             /                  302
+/inauguracion/*           /                  302
+
 # ── Malla académica
 /malla-academica          /malla/            301
 /pensum                   /malla/            301
