@@ -21,3 +21,11 @@ Se comprueban validación, confirmación del documento, borrador entre recargas 
 - Se elimina el campo antispam que podía redirigir a gracias sin guardar. La página de gracias solo se abre tras un recibo válido del documento o un conflicto explícito del mismo ID.
 
 No cambia el esquema ni necesita nuevas reglas de Firestore. Las pruebas de fallos usan respuestas simuladas; no reemplazan una prueba integrada de las reglas publicadas. Esto reduce el riesgo de pérdida y duplicados, pero no garantiza entrega si se cierran todas las páginas y nunca se retoma el envío, se borran los datos del navegador o Firebase rechaza las escrituras de forma permanente. No incorpora un servicio de alertas ni una copia independiente del servidor.
+
+## Portal (`tests/portal.cjs`)
+
+`node tests/portal.cjs` abre el portal con un Firebase simulado
+(`tests/fixtures/firebase-falso.js`) y comprueba que los pagos se escriben por
+campo, que un guardado fallido vuelve atrás y no muestra «guardado», que un
+doble toque no duplica cambios y que con la carga incompleta no se da nada por
+guardado. No se conecta a Firebase ni toca datos reales.

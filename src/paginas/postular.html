@@ -1,8 +1,8 @@
 <!--
-titulo: Postular · ELECTI 6.ª generación
-descripcion: Postula a la 6.ª generación de ELECTI (ciclo 2027). Inicio el 28 de noviembre en Quito: martes por Zoom y sábados presenciales. Toma un minuto.
-compartir: Postula a ELECTI · 6.ª generación
-whatsapp: Hola, quiero postular a ELECTI y tengo una pregunta.
+titulo: Lista de espera · ELECTI 7.ª generación
+descripcion: Únete a la lista de espera de la 7.ª generación de ELECTI, la escuela de liderazgo y gestión de proyectos para jóvenes. Te avisamos por WhatsApp al abrir la convocatoria.
+compartir: Lista de espera · ELECTI 7.ª generación
+whatsapp: Hola, quiero unirme a la lista de espera de ELECTI y tengo una pregunta.
 ruta: /postular/
 archivo: postular/index.html
 -->
@@ -10,13 +10,13 @@ archivo: postular/index.html
   <section class="pos">
     <div class="wrap pos-in">
       <div class="pos-txt">
-        <p class="eyebrow">6.ª generación · ciclo 2027</p>
-        <h1>Postula a ELECTI.<br><span>Toma un minuto.</span></h1>
-        <p class="pos-lead">Déjanos tus datos y te escribimos por WhatsApp para agendar una entrevista corta. Ahí conversamos de la beca. Las clases son los martes por Zoom y los sábados presenciales en Quito.</p>
+        <p class="eyebrow">7.ª generación · lista de espera</p>
+        <h1>Únete a la lista<br><span>de espera.</span></h1>
+        <p class="pos-lead">La 6.ª generación ya empezó. Déjanos tus datos, vivas donde vivas, y te escribimos por WhatsApp cuando abramos la convocatoria de la 7.ª generación. En la entrevista conversamos de la beca.</p>
         <ul class="pos-datos">
-          <li><b>28 de noviembre</b><span>Primera sesión</span></li>
-          <li><b>23 de noviembre</b><span>Cierre de postulaciones</span></li>
-          <li><b>Hasta 40 %</b><span>Beca de acceso, hasta el 17 de nov.</span></li>
+          <li><b>En curso</b><span>6.ª generación</span></li>
+          <li><b>Por anunciar</b><span>Inicio de la 7.ª generación</span></li>
+          <li><b>En la entrevista</b><span>Se conversa la beca</span></li>
         </ul>
       </div>
       <form class="pos-form" id="form-postular" novalidate>
@@ -34,14 +34,14 @@ archivo: postular/index.html
             <option>Bachiller graduado (aún no inicio la universidad)</option>
             <option>1.er semestre de universidad</option><option>2.º semestre de universidad</option><option>3.er semestre de universidad</option>
           </select></label>
-        <!-- Una sola modalidad pública: Quito. ELECTI Nacional (provincias) es por invitación y se carga desde el portal. -->
-        <input type="hidden" name="modalidad" value="Quito presencial">
+        <label class="pf"><span>Ciudad donde vives</span>
+          <input name="ciudad" required minlength="2" maxlength="60" autocomplete="address-level2" placeholder="Ej.: Quito, Ambato, Loja"></label>
         <label class="pf"><span>¿Alguien te recomendó ELECTI? <small>(opcional)</small></span>
           <input name="recomendado" maxlength="80" autocomplete="off" placeholder="Nombre de quien te recomendó"></label>
         <input class="pf-hp" name="hp_web" tabindex="-1" autocomplete="off" aria-hidden="true">
         <p class="pf-err" id="pf-err" role="alert"></p>
         <p class="pf-fine" id="pf-status" role="status" aria-live="polite" hidden></p>
-        <button class="btn btn-primary btn-lg pf-btn" type="submit" id="pf-btn">Enviar postulación <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+        <button class="btn btn-primary btn-lg pf-btn" type="submit" id="pf-btn">Unirme a la lista de espera <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
         <p class="pf-fine">No te compromete a nada. Puedes retomar tus datos en este navegador durante 24 horas. Usamos tus datos solo para contactarte sobre ELECTI (<a href="/privacidad.html">política de privacidad</a>).</p>
       </form>
     </div>
@@ -64,12 +64,21 @@ archivo: postular/index.html
     return /^\+\d{9,15}$/.test(v) ? v : '';
   }
   function values(){
-    return {
+    var v={
       nombre:f.elements.nombre.value.trim(), whatsapp:f.elements.whatsapp.value.trim(),
       quien:f.elements.quien.value||'', curso:f.elements.curso.value,
-      modalidad:f.elements.modalidad.value||'', recomendado:f.elements.recomendado.value.trim().slice(0,80),
-      ciudad:''
+      modalidad:'', recomendado:f.elements.recomendado.value.trim().slice(0,80),
+      ciudad:f.elements.ciudad.value.trim().replace(/\s+/g,' ').slice(0,60)
     };
+    v.modalidad=modalidadDe(v.ciudad);
+    return v;
+  }
+  // El formulario solo pregunta la ciudad. Para el CRM se deduce la modalidad:
+  // Quito y sus alrededores, presencial; cualquier otra ciudad, en línea.
+  // Coordinación la puede cambiar después desde el portal.
+  function modalidadDe(c){
+    var n=(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    return /quito|valle|chillos|cumbaya|tumbaco|sangolqui|conocoto|pomasqui|calderon|carcelen|nayon|puembo|san rafael|amaguana|mitad del mundo|armenia|alangasi|pifo|llano chico|zambiza/.test(n) ? 'Quito presencial' : 'En línea';
   }
   function note(text){ status.hidden=!text; status.textContent=text; }
   function save(){
@@ -87,7 +96,7 @@ archivo: postular/index.html
         localStorage.removeItem(STORAGE); return;
       }
       var d=draft.data;
-      ['nombre','whatsapp','curso','recomendado'].forEach(function(k){
+      ['nombre','whatsapp','curso','recomendado','ciudad'].forEach(function(k){
         if(typeof d[k]==='string') f.elements[k].value=d[k];
       });
       ['quien'].forEach(function(k){
@@ -102,7 +111,7 @@ archivo: postular/index.html
         if(JSON.stringify(normalized)===JSON.stringify(p.data) &&
           JSON.stringify(makeBody(p.data,p.body.fields.fecha.stringValue,p.body.fields.origen.stringValue))===JSON.stringify(p.body)) pending=p;
       }
-      btn.textContent=pending ? 'Reintentar envío' : 'Enviar postulación';
+      btn.textContent=pending ? 'Reintentar envío' : 'Unirme a la lista de espera';
       note(pending ? 'Tu envío quedó pendiente. Revisa tus datos y pulsa «Reintentar envío» para completarlo.' : 'Recuperamos tus datos para que puedas continuar.');
     }catch(e){
       // Storage can be blocked or an old draft can be malformed. The form still works.
@@ -111,8 +120,7 @@ archivo: postular/index.html
   }
   function makeBody(d,date,origin){
     var fields={};
-    ['nombre','whatsapp','quien','curso','modalidad'].forEach(function(k){ fields[k]={stringValue:d[k]}; });
-    if(d.ciudad) fields.ciudad={stringValue:d.ciudad};
+    ['nombre','whatsapp','quien','curso','modalidad','ciudad'].forEach(function(k){ fields[k]={stringValue:d[k]}; });
     fields.fecha={stringValue:date}; fields.origen={stringValue:origin};
     return {fields:fields};
   }
@@ -124,7 +132,7 @@ archivo: postular/index.html
     return {id:id,data:d,body:makeBody(d,new Date().toISOString(),origin)};
   }
   function whatsapp(d){
-    var text='Hola, quiero postular a ELECTI.\nNombre: '+d.nombre+'\nWhatsApp: '+d.whatsapp+'\nLlena: '+d.quien+'\nCurso: '+d.curso+'\nModalidad: '+d.modalidad+(d.ciudad ? ' ('+d.ciudad+')' : '');
+    var text='Hola, quiero unirme a la lista de espera de ELECTI.\nNombre: '+d.nombre+'\nWhatsApp: '+d.whatsapp+'\nLlena: '+d.quien+'\nCurso: '+d.curso+'\nCiudad: '+d.ciudad;
     if(d.recomendado) text+='\nRecomendado por: '+d.recomendado;
     return 'https://wa.me/593962893857?text='+encodeURIComponent(text);
   }
@@ -196,7 +204,7 @@ archivo: postular/index.html
   f.addEventListener('input',function(){
     if(busy) return;
     pending=null; retryOnConnection=false; expiry=Date.now()+TTL;
-    btn.textContent='Enviar postulación'; err.textContent=''; note(''); save();
+    btn.textContent='Unirme a la lista de espera'; err.textContent=''; note(''); save();
   });
   f.addEventListener('change',function(){
     if(!busy) save();
@@ -206,7 +214,8 @@ archivo: postular/index.html
     var d=values(); d.whatsapp=tel(d.whatsapp);
     if(d.nombre.length<3 || d.nombre.length>80){err.textContent='Escribe el nombre completo del estudiante (entre 3 y 80 caracteres).';f.elements.nombre.focus();return;}
     if(!d.whatsapp){err.textContent='Revisa el número de WhatsApp (ej.: 0991234567).';f.elements.whatsapp.focus();return;}
-    if(!d.quien || !d.curso || !d.modalidad){err.textContent='Completa los cuatro datos para continuar.';return;}
+    if(!d.quien || !d.curso){err.textContent='Completa todos los datos para continuar.';return;}
+    if(d.ciudad.length<2 || /[<>"`&]/.test(d.ciudad)){err.textContent='Escribe la ciudad donde vives.';f.elements.ciudad.focus();return;}
     // Campo trampa invisible: solo un bot lo llena. No se guarda nada ni se abre
     // la página de gracias; si fuera una persona, le queda la vía de WhatsApp.
     if(f.elements.hp_web.value){
@@ -221,12 +230,12 @@ archivo: postular/index.html
   });
   window.addEventListener('online',function(){if(retryOnConnection && pending && !busy) send();});
   window.addEventListener('pageshow',function(e){
-    if(e.persisted && !pending && busy){lock(false);f.reset();btn.textContent='Enviar postulación';note('Tu postulación anterior ya fue recibida.');}
+    if(e.persisted && !pending && busy){lock(false);f.reset();btn.textContent='Unirme a la lista de espera';note('Tu postulación anterior ya fue recibida.');}
   });
   restore();
   try{
     if(pending && sessionStorage.getItem('electi_postulacion_recibida')===pending.id){
-      localStorage.removeItem(STORAGE); pending=null; f.reset(); note('Tu postulación anterior ya fue recibida.');btn.textContent='Enviar postulación';
+      localStorage.removeItem(STORAGE); pending=null; f.reset(); note('Tu postulación anterior ya fue recibida.');btn.textContent='Unirme a la lista de espera';
     }
   }catch(e){}
 })();

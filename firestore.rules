@@ -303,8 +303,15 @@ service cloud.firestore {
 
     match /fotos/{uid} {
 
-      // Se leen de a una, nunca la colección entera.
-      allow get: if autenticado();
+      // Se leen de a una, nunca la colección entera. Cada quien ve la suya;
+      // el equipo ve todas; los alumnos, además, las del equipo (no las de
+      // otros alumnos: son fotos de menores).
+      allow get: if autenticado()
+        && (
+          request.auth.uid == uid ||
+          esEquipo() ||
+          nivelActualUsuario(uid) >= 1
+        );
       allow list: if false;
 
       // Cada quien cambia su propia foto.
@@ -459,23 +466,10 @@ service cloud.firestore {
     // La página /inauguracion/ crea una reserva por correo (el id sale del correo,
     // así una misma persona no se duplica). Solo administración la lee, marca
     // quién llegó el día del evento o la borra.
+    // Evento terminado (28 nov 2026): la página ya no existe y no se aceptan
+    // reservas nuevas. Las guardadas se conservan para consulta del equipo.
     match /inauguracion/{id} {
-      allow create: if id.size() <= 120
-        && request.resource.data.keys().hasOnly(['nombre', 'correo', 'whatsapp', 'perfil', 'institucion', 'edad', 'acompanantes', 'personas', 'fecha', 'origen'])
-        && request.resource.data.keys().hasAll(['nombre', 'correo', 'whatsapp', 'perfil', 'acompanantes', 'personas'])
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 80
-        && request.resource.data.correo is string
-        && request.resource.data.correo.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') && request.resource.data.correo.size() <= 120
-        && request.resource.data.whatsapp is string
-        && request.resource.data.whatsapp.matches('^0[0-9]{8,9}$')
-        && request.resource.data.perfil in ['Estudiante de la 6.ª generación', 'Padre, madre o representante', 'Consejo estudiantil', 'Amigo o familiar', 'Me interesa conocer el programa']
-        && request.resource.data.get('institucion', '') is string && request.resource.data.get('institucion', '').size() <= 100
-        && (!('edad' in request.resource.data) || (request.resource.data.edad is int && request.resource.data.edad >= 10 && request.resource.data.edad <= 99))
-        && request.resource.data.acompanantes is list && request.resource.data.acompanantes.size() <= 4
-        && request.resource.data.personas is int && request.resource.data.personas == request.resource.data.acompanantes.size() + 1
-        && request.resource.data.get('fecha', '') is string && request.resource.data.get('fecha', '').size() <= 40
-        && request.resource.data.get('origen', '') is string && request.resource.data.get('origen', '').size() <= 120;
+      allow create: if false;
 
       allow get, list: if permiso('postulaciones');
       allow update: if esAdmin() && permiso('postulaciones')

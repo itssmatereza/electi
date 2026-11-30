@@ -39,6 +39,7 @@ async function fill(page){
   await page.locator('[name=whatsapp]').fill('0991234567');
   await page.locator('[name=quien][value=Estudiante]').check();
   await page.locator('[name=curso]').selectOption({label:COURSE});
+  await page.locator('[name=ciudad]').fill('Quito');
   await page.locator('[name=recomendado]').fill('Persona de prueba');
 }
 async function settled(page){
@@ -71,13 +72,24 @@ async function test(name,run){
       assert.equal(requests.length,0);assert.match(page.url(),/postular/);
       assert.match(await page.locator('#pf-err a').getAttribute('href'),/^https:\/\/wa\.me\//);await page.close();
     });
-    await test('the only public modality is Quito and no city is asked',async()=>{
+    await test('only the city is asked; modality is derived from it',async()=>{
       const {page,requests}=await setup(r=>r.fulfill(jsonResponse(r.request())));
-      assert.equal(await page.locator('[name=ciudad]').count(),0);
-      assert.equal(await page.locator('[name=modalidad][value="En línea"]').count(),0);
+      assert.equal(await page.locator('[name=ciudad]').count(),1);
+      assert.equal(await page.locator('[name=modalidad]').count(),0);
       await fill(page);await page.locator('#pf-btn').click();await page.waitForURL('**/gracias/');
       assert.equal(requests[0].body.fields.modalidad.stringValue,'Quito presencial');
-      assert.equal(requests[0].body.fields.ciudad,undefined);await page.close();
+      assert.equal(requests[0].body.fields.ciudad.stringValue,'Quito');await page.close();
+      const second=await setup(r=>r.fulfill(jsonResponse(r.request())));
+      await fill(second.page);await second.page.locator('[name=ciudad]').fill('Ambato');
+      await second.page.locator('#pf-btn').click();await second.page.waitForURL('**/gracias/');
+      assert.equal(second.requests[0].body.fields.modalidad.stringValue,'En línea');
+      assert.equal(second.requests[0].body.fields.ciudad.stringValue,'Ambato');await second.page.close();
+    });
+    await test('a missing city blocks the submission',async()=>{
+      const {page,requests}=await setup(r=>r.fulfill(jsonResponse(r.request())));
+      await fill(page);await page.locator('[name=ciudad]').fill('');
+      await page.locator('#pf-btn').click();await page.waitForTimeout(200);
+      assert.equal(requests.length,0);assert.match(await page.locator('#pf-err').textContent(),/ciudad/);await page.close();
     });
     await test('success persists the full payload, removes the draft, and redirects',async()=>{
       const {page,requests,errors}=await setup(r=>r.fulfill(jsonResponse(r.request())));

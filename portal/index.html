@@ -3013,8 +3013,40 @@ function avisarCargaIncompleta() {
   document.body.appendChild(banner);
 }
 
+// Pagos y asistencia se escriben por campo: si dos personas marcan cuotas
+// distintas del mismo alumno, o asistencia de alumnos distintos en la misma
+// sesion, una no borra lo de la otra. Si hay campos que desaparecen, o el
+// documento aun no existe, se escribe completo como antes.
+function camposPlanos(o, pre, out) {
+  Object.keys(o || {}).forEach(function(k){
+    const v = o[k], ruta = pre ? pre + '.' + k : k;
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) camposPlanos(v, ruta, out);
+    else out[ruta] = JSON.stringify(v === undefined ? null : v);
+  });
+  return out;
+}
+function escribirDoc(col, id, data, previoTxt) {
+  if (!previoTxt || (col !== 'pagos' && col !== 'asistencia')) return window.fb.setDoc(col, id, data);
+  let antes; try { antes = JSON.parse(previoTxt); } catch (e) { return window.fb.setDoc(col, id, data); }
+  const A = camposPlanos(antes, '', {}), N = camposPlanos(data, '', {});
+  const quitados = Object.keys(A).some(function(k){ return !(k in N); });
+  if (quitados) return window.fb.setDoc(col, id, data);
+  const cambios = {};
+  Object.keys(N).forEach(function(k){ if (A[k] !== N[k]) cambios[k] = JSON.parse(N[k]); });
+  if (!Object.keys(cambios).length) return Promise.resolve();
+  return window.fb.updateDoc(col, id, cambios).catch(function(e){
+    if (e && String(e.code).indexOf('not-found') !== -1) return window.fb.setDoc(col, id, data);
+    throw e;
+  });
+}
+
+let _avisoCarga = 0;
 function guardarDoc(col, id, data) {
-  if (!_cargaCompleta) return Promise.resolve();
+  if (!_cargaCompleta) {
+    // Antes devolvia «listo» sin guardar. Ahora avisa y cuenta como fallo.
+    if (Date.now() - _avisoCarga > 8000) { _avisoCarga = Date.now(); toast('⚠ No se guardó: el portal no terminó de cargar. Recarga la página.'); }
+    return Promise.resolve(false);
+  }
   const clave = col + '/' + id;
   const huella = JSON.stringify(data);
   if (_escrito[clave] === huella) return Promise.resolve();
@@ -3022,7 +3054,7 @@ function guardarDoc(col, id, data) {
   sellar(col, id, data, previo);
   const huellaFinal = JSON.stringify(data);
   _escrito[clave] = huellaFinal;
-  return window.fb.setDoc(col, id, data).then(function(){ bitCambio(col, id, previo, data); return true; }).catch(e => {
+  return escribirDoc(col, id, data, previo).then(function(){ bitCambio(col, id, previo, data); return true; }).catch(e => {
     delete _escrito[clave];
     console.error('Error guardando ' + clave, e);
     const permiso = e && e.code && String(e.code).indexOf('permission-denied') !== -1;
@@ -5280,15 +5312,26 @@ function setMin(username, val) {
   pintarMarcador();
 }
 
-function saveAttendance() {
+let _guardandoAsistencia = false;
+async function saveAttendance() {
   if (!puedeEscribir()) return;
   if (!state.attSession.key) { toast('Carga una sesión primero'); return; }
+  if (_guardandoAsistencia) return;   // doble toque no guarda dos veces
+  _guardandoAsistencia = true;
+  const botones = Array.from(document.querySelectorAll('[onclick="saveAttendance()"]'));
+  const textos = botones.map(function(b){ return b.textContent; });
+  botones.forEach(function(b){ b.disabled = true; b.textContent = 'Guardando…'; });
   state.asistencia[state.attSession.key] = { ...state.attSession.data };
   sincronizarMultas(state.attSession.key);
-  save();
+  let ok = false;
+  try { ok = await save(); } catch (e) { ok = false; }
+  botones.forEach(function(b, i){ b.disabled = false; b.textContent = textos[i]; });
+  _guardandoAsistencia = false;
   pintarMarcador();
   renderCalendario();
-  toast('✓ Asistencia guardada · multas por atraso actualizadas');
+  // Si algo falla, lo marcado sigue en pantalla para reintentar con el mismo botón.
+  if (ok) toast(esAdmin() ? '✓ Asistencia guardada · multas por atraso actualizadas' : '✓ Asistencia guardada');
+  else toast('⚠ La asistencia no se guardó. Revisa tu conexión y pulsa «Guardar asistencia» otra vez.');
 }
 
 function sincronizarMultas(sessKey) {
@@ -5855,28 +5898,46 @@ function pintarSelectorPagos() {
   sel.value = previo && sel.querySelector('option[value="' + previo + '"]') ? previo : 'ALL';
 }
 
-function togglePagoUnico(u) {
-  if(!tienePermiso('pagos'))return;
-  const al = state.alumnos.find(a => a.username === u);
-  if (!al) return;
-  const p = getPagos(al);
-  p.unico = !p.unico;
-  p.mat = p.unico;
-  getMeses(al.sede).forEach(m => p.m[m.k] = p.unico);
-  save();
-  renderPagos();
-  toast(p.unico ? '✓ Pago único registrado — todo marcado como pagado' : 'Pago único desmarcado');
-}
-
-function togglePago(username, key) {
-  if(!tienePermiso('pagos'))return;
+// Cambio de pago con confirmacion: se pinta al instante, pero si Firestore
+// lo rechaza vuelve a como estaba. Mientras guarda, ese alumno no acepta
+// otro toque, para no mandar dos cambios cruzados.
+const _pagoGuardando = {};
+async function cambiarPago(username, aplicar, exito) {
+  if (!tienePermiso('pagos') || !puedeEscribir()) return;
+  if (_pagoGuardando[username]) { toast('Guardando el cambio anterior…'); return; }
   const al = state.alumnos.find(a => a.username === username);
   if (!al) return;
   const p = getPagos(al);
-  if (key === 'mat') p.mat = !p.mat;
-  else p.m[key] = !p.m[key];
-  save();
+  const antes = JSON.stringify(p);
+  aplicar(p, al);
+  _pagoGuardando[username] = true;
   renderPagos();
+  let ok = false;
+  try { ok = await save(); } catch (e) { ok = false; }
+  _pagoGuardando[username] = false;
+  if (!ok) {
+    state.pagos[username] = JSON.parse(antes);
+    _escrito['pagos/' + username] = antes;   // lo que sigue en Firestore
+    renderPagos();
+    toast('⚠ El pago no se guardó y volvió a como estaba. Intenta de nuevo.');
+    return;
+  }
+  if (exito) toast(exito(p));
+}
+
+function togglePagoUnico(u) {
+  return cambiarPago(u, function(p, al){
+    p.unico = !p.unico;
+    p.mat = p.unico;
+    getMeses(al.sede).forEach(m => p.m[m.k] = p.unico);
+  }, function(p){ return p.unico ? '✓ Pago único registrado — todo marcado como pagado' : 'Pago único desmarcado'; });
+}
+
+function togglePago(username, key) {
+  return cambiarPago(username, function(p){
+    if (key === 'mat') p.mat = !p.mat;
+    else p.m[key] = !p.m[key];
+  });
 }
 
 let filtroAlumnos = 'todos';
@@ -6512,8 +6573,24 @@ async function addAlumno() {
     if (!name) { toast('El nombre es obligatorio'); return; }
     const a = state.alumnos.find(x => x.username === editU);
     if (!a) return;
+    const antesA = JSON.stringify(a);
     Object.assign(a, datos);
-    save();
+    const btnEd = document.getElementById('m-btn-add');
+    const txtEd = btnEd ? btnEd.textContent : '';
+    if (btnEd) { btnEd.disabled = true; btnEd.textContent = 'Guardando…'; }
+    let ok = false;
+    try { ok = await save(); } catch (e) { ok = false; }
+    if (btnEd) { btnEd.disabled = false; btnEd.textContent = txtEd; }
+    if (!ok) {
+      // Se deja el formulario abierto con lo escrito para reintentar.
+      const idx = state.alumnos.indexOf(a);
+      if (idx >= 0) {
+        state.alumnos[idx] = JSON.parse(antesA);
+        _escrito['usuarios/' + editU] = JSON.stringify(limpiarAlumno(state.alumnos[idx]));
+      }
+      toast('⚠ Los cambios del alumno no se guardaron. Revisa tu conexión e intenta de nuevo.');
+      return;
+    }
     if (fotoUrl !== fotoCache(editU)) {
       guardarFoto(editU, fotoUrl).catch(function(){ toast('El alumno se guardo, pero la foto no'); });
     }
