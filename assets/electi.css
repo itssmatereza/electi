@@ -2598,3 +2598,9 @@ body.con-topbar .ml-fase,body.con-topbar .ml-semanas tbody tr{scroll-margin-top:
 @media(max-width:860px){.pos{padding-top:110px}.pos-datos{flex-wrap:nowrap;gap:8px;margin-top:20px}.pos-datos li{flex:1;padding:10px 12px;border-radius:12px}.pos-datos b{font-size:14.5px}.pos-datos span{font-size:11.5px}}
 
 @media(max-width:360px){.pos-datos{flex-wrap:wrap}}
+
+/* Nota bajo «Cómo cursarlo»: ELECTI Nacional es por invitación */
+.mod2-nota{margin:22px 0 0;padding:20px 24px;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--r);background:var(--paper)}
+.mod2-nota .mod2-k{display:block;margin-bottom:6px}
+.mod2-nota p{margin:0;line-height:1.6;color:inherit}
+.mod2-nota a{font-weight:700;color:var(--navy);text-decoration:underline}
