@@ -1313,6 +1313,36 @@ tbody tr:hover td { background: var(--off); }
 .reg-cupo-sub { font-size: 12.5px; opacity: .8; }
 </style>
 
+<!-- Programar una falta que no cuenta -->
+<div class="modal-bg" id="modal-ausencia">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-title">Programar falta</div>
+    <p style="font-size:13px;color:var(--gray);margin:-4px 0 16px;line-height:1.55;">El alumno aparecerá como N/A al pasar lista: no cuenta como falta, ni para el límite del acuerdo ni para la devolución de la beca.</p>
+    <div class="field"><label>Alumno</label><select id="aus-alumno"></select></div>
+    <div class="field"><label>Fecha</label><input type="date" id="aus-fecha"></div>
+    <div class="field"><label>Sesión</label>
+      <select id="aus-tipo">
+        <option value="">Cualquier sesión de ese día</option>
+        <option value="martes">Martes (Zoom)</option>
+        <option value="sabado">Sábado (presencial)</option>
+        <option value="jueves">Jueves</option>
+      </select></div>
+    <div class="field"><label>Motivo <span style="font-weight:400;color:var(--gray)">(opcional)</span></label><input type="text" id="aus-motivo" maxlength="120" placeholder="Ej.: viaje familiar, evento del colegio"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-ausencia')">Cancelar</button>
+      <button class="btn btn-navy" onclick="crearAusencia()">Programar</button>
+    </div>
+  </div>
+</div>
+<style>
+.aus-fila { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--border); }
+.aus-fila b { display:block; font-size:14px; }
+.aus-fila span { font-size:12.5px; color:var(--gray); }
+.aus-pasada { opacity:.55; }
+.aus-vacio { font-size:13px; color:var(--gray); padding:6px 0; }
+.aus-tag { color:var(--navy); font-weight:700; }
+</style>
+
 <!-- ═══════ BIENVENIDA / ACTIVACIÓN DE CUPO ═══════ -->
 <style>
 #bienvenida {
@@ -1800,6 +1830,17 @@ tbody tr:hover td { background: var(--off); }
     <div class="page" id="page-asistencia">
       <div class="page-title">Asistencia</div>
       <div class="page-sub">Toca una sesión del calendario para pasar lista o revisar lo registrado</div>
+
+      <div class="card" id="aus-card" style="display:none;">
+        <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div class="card-title">Faltas programadas</div>
+            <div style="font-size:12.5px;color:var(--gray);margin-top:3px;">Ausencias avisadas con anticipación. Ese día el alumno aparece como N/A: no cuenta como falta ni para la beca.</div>
+          </div>
+          <button class="btn btn-navy" onclick="abrirAusencia()">+ Programar falta</button>
+        </div>
+        <div id="aus-lista"></div>
+      </div>
 
       <div class="card">
         <div class="cal-head">
@@ -3619,7 +3660,7 @@ async function cargarDatos(rol, previa) {
       return v;
     });
   }
-  const [usuarios, pagos, asistencia, multasD, anunciosD, materialesD, cfg] = await Promise.all([
+  const [usuarios, pagos, asistencia, multasD, anunciosD, materialesD, cfg, ausenciasD] = await Promise.all([
     critico(window.fb.getDocs('usuarios'), 'alumnos y equipo'),
     // Los profesores no tienen permiso de lectura sobre pagos (por reglas de seguridad)
     leerPagos ? critico(window.fb.getDocs('pagos'), 'pagos') : Promise.resolve([]),
@@ -3628,6 +3669,9 @@ async function cargarDatos(rol, previa) {
     criticoPre(p.anuncios, 'anuncios'),
     criticoPre(p.materiales, 'materiales'),
     p.config.then(valorPrecargado),
+    // Faltas programadas: un solo documento, lo lee todo el equipo para que
+    // al pasar lista ya aparezcan marcadas como N/A.
+    critico(window.fb.getDoc('colecciones', 'ausencias'), 'faltas programadas'),
   ]);
   const listaUsuarios = usuarios || [];
   state.equipo  = listaUsuarios.filter(u => u.rol === 'dueno' || u.rol === 'admin' || u.rol === 'profesor')
@@ -3648,6 +3692,7 @@ async function cargarDatos(rol, previa) {
   state.anuncios   = (anunciosD && anunciosD.items) || [];
   state.materiales = (materialesD && materialesD.items) || [];
   state.config     = cfg || {};
+  state.ausencias  = (ausenciasD && ausenciasD.items) || [];
   // Registrar huellas para no reescribir lo ya cargado
   state.alumnos.forEach(a => { _escrito['usuarios/' + a.username] = JSON.stringify(limpiarAlumno(a)); });
   Object.keys(state.pagos).forEach(uid => { _escrito['pagos/' + uid] = JSON.stringify(state.pagos[uid]); });
@@ -4211,6 +4256,7 @@ function navigate(page) {
   if (page === 'alumno-materiales') renderMateriales('alumno');
   if (page === 'alumno-anuncios') { renderAnunciosAlumno(); anunciosVistos(); }
   if (page === 'asistencia') {
+    renderAusencias();
     const barra = document.getElementById('att-barra');
     if (barra && !(state.attSession && state.attSession.key)) barra.classList.remove('on');
     renderCalendario();
@@ -5318,6 +5364,7 @@ function abrirSesion(tipo, fecha) {
   }
   state.attSession = { key: tipo + '_' + fecha, tipo: tipo, fecha: fecha,
                        data: Object.assign({}, state.asistencia[tipo + '_' + fecha] || {}) };
+  aplicarAusencias(state.attSession);
   loadAttendance();
   renderCalendario();
   const card = document.getElementById('att-card');
@@ -5332,6 +5379,112 @@ function pasarListaHoy() {
   if (!tipo) { toast('Hoy no hay clase: elige la sesión en el calendario'); return; }
   calAnio = hoy.getFullYear(); calMes = hoy.getMonth(); renderCalendario();
   abrirSesion(tipo, fechaISO(hoy));
+}
+
+// ─── FALTAS PROGRAMADAS ───
+//
+// Administración registra de antemano que un alumno no vendrá a una fecha
+// (viaje, salud, evento del colegio). Al pasar lista esa sesión, el alumno
+// aparece ya marcado como N/A: no cuenta como falta, ni para el límite del
+// acuerdo ni para la devolución de la beca. Vive en colecciones/ausencias:
+// { items: [{ id, username, fecha, tipo ('' = cualquier sesión), motivo, por, t }] }.
+function ausenciaDe(username, tipo, fecha) {
+  return (state.ausencias || []).find(function(a){
+    return a.username === username && a.fecha === fecha && (!a.tipo || a.tipo === tipo);
+  });
+}
+function aplicarAusencias(ses) {
+  ses.programadas = {};
+  (state.ausencias || []).forEach(function(a){
+    if (a.fecha !== ses.fecha || (a.tipo && a.tipo !== ses.tipo)) return;
+    ses.programadas[a.username] = a.motivo || 'Falta programada';
+    // Solo se rellena lo que nadie marcó todavía en esa sesión.
+    if (ses.data[a.username] === undefined) ses.data[a.username] = 'NA';
+  });
+}
+
+function renderAusencias() {
+  const box = document.getElementById('aus-card');
+  if (!box) return;
+  if (!esAdmin()) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const hoy = fechaISO(new Date());
+  const desde = fechaISO(new Date(Date.now() - 30 * 864e5));
+  const lista = (state.ausencias || []).filter(function(a){ return a.fecha >= desde; })
+    .sort(function(a, b){ return a.fecha.localeCompare(b.fecha); });
+  const nombre = function(u){ const al = state.alumnos.find(function(x){ return x.username === u; }); return al ? al.name : 'Alumno eliminado'; };
+  const sesTxt = function(t){ return t ? nombreTipo(t) : 'Cualquier sesión del día'; };
+  document.getElementById('aus-lista').innerHTML = lista.length
+    ? lista.map(function(a){
+        return '<div class="aus-fila' + (a.fecha < hoy ? ' aus-pasada' : '') + '">' +
+          '<div><b>' + escP(nombre(a.username)) + '</b><span>' + escP(fechaLarga(new Date(a.fecha + 'T12:00:00'))) + ' · ' + escP(sesTxt(a.tipo)) +
+          (a.motivo ? ' · ' + escP(a.motivo) : '') + '</span></div>' +
+          '<button class="btn btn-ghost btn-sm" onclick="quitarAusencia(\'' + a.id + '\')">Quitar</button></div>';
+      }).join('')
+    : '<div class="aus-vacio">No hay faltas programadas.</div>';
+}
+
+function abrirAusencia() {
+  if (!esAdmin() || !puedeEscribir()) return;
+  const sel = document.getElementById('aus-alumno');
+  sel.innerHTML = '<option value="">Elige un alumno</option>' + state.alumnos.slice()
+    .sort(function(a, b){ return (a.name || '').localeCompare(b.name || ''); })
+    .map(function(a){ return '<option value="' + a.username + '">' + escP(a.name || '') + '</option>'; }).join('');
+  document.getElementById('aus-fecha').value = '';
+  document.getElementById('aus-tipo').value = '';
+  document.getElementById('aus-motivo').value = '';
+  openModal('modal-ausencia');
+}
+
+let _guardandoAus = false;
+async function guardarAusencias(items, msgOk) {
+  _guardandoAus = true;
+  try {
+    await window.fb.setDoc('colecciones', 'ausencias', { items: items });
+    state.ausencias = items;
+    renderAusencias();
+    toast(msgOk);
+    return true;
+  } catch (e) {
+    toast('⚠ No se guardó la falta programada. Revisa tu conexión o tus permisos.');
+    return false;
+  } finally { _guardandoAus = false; }
+}
+
+async function crearAusencia() {
+  if (!esAdmin() || !puedeEscribir() || _guardandoAus) return;
+  const username = document.getElementById('aus-alumno').value;
+  const fecha = document.getElementById('aus-fecha').value;
+  const tipo = document.getElementById('aus-tipo').value;
+  const motivo = document.getElementById('aus-motivo').value.trim().replace(/[<>"`]/g, '').slice(0, 120);
+  if (!username || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { toast('Elige el alumno y la fecha'); return; }
+  if (ausenciaDe(username, tipo || '', fecha) && !tipo) { toast('Ese alumno ya tiene una falta programada ese día'); return; }
+  const item = { id: 'aus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                 username: username, fecha: fecha, tipo: tipo, motivo: motivo, por: quienSoy(), t: new Date().toISOString() };
+  const ok = await guardarAusencias((state.ausencias || []).concat([item]), '✓ Falta programada: ese día no contará');
+  if (!ok) return;
+  closeModal('modal-ausencia');
+  const al = state.alumnos.find(function(a){ return a.username === username; });
+  registrar('asistencia', 'Programó una falta que no cuenta para ' + (al ? al.name : username) + ' el ' + fecha + (motivo ? ' (' + motivo + ')' : ''));
+  // Si esa sesión ya se registró, se corrige ahí mismo.
+  const claves = Object.keys(state.asistencia).filter(function(k){
+    const t = k.split('_')[0], f = k.split('_')[1];
+    return f === fecha && (!tipo || t === tipo) && state.asistencia[k][username] !== undefined && state.asistencia[k][username] !== 'NA';
+  });
+  if (claves.length && confirm('Esa sesión ya está registrada con otra marca para este alumno. ¿Cambiarla a N/A para que no cuente?')) {
+    claves.forEach(function(k){ state.asistencia[k] = Object.assign({}, state.asistencia[k]); state.asistencia[k][username] = 'NA'; });
+    const okS = await save();
+    toast(okS ? '✓ Sesión corregida: la falta ya no cuenta' : '⚠ No se pudo corregir la sesión ya registrada');
+    renderCalendario();
+  }
+}
+
+async function quitarAusencia(id) {
+  if (!esAdmin() || !puedeEscribir() || _guardandoAus) return;
+  if (!confirm('¿Quitar esta falta programada? Si la sesión ya se registró, la marca N/A se queda como está.')) return;
+  const a = (state.ausencias || []).find(function(x){ return x.id === id; });
+  const ok = await guardarAusencias((state.ausencias || []).filter(function(x){ return x.id !== id; }), 'Falta programada quitada');
+  if (ok && a) registrar('asistencia', 'Quitó la falta programada del ' + a.fecha);
 }
 
 function loadAttendance() {
@@ -5357,7 +5510,7 @@ function loadAttendance() {
     const esT = typeof cur === 'string' && cur.startsWith('T');
     const minutos = esT && cur.includes(':') ? cur.split(':')[1] : '10';
     return `<div class="att-row">
-      <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name}</div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
+      <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name}</div><div class="att-info">${[nombreSede(al.sede), escP(al.colegio || '')].filter(Boolean).join(' · ')}${(state.attSession.programadas || {})[al.username] ? ' · <span class="aus-tag">📅 Falta programada</span>' : ''}</div></div></div>
       <div class="att-toggle">
         <button class="att-btn presente ${cur==='P'?'selected-p':''}" onclick="setAtt('${al.username}','P',this)">✓ Presente</button>
         <button class="att-btn tardanza ${esT?'selected-t':''}" onclick="setAtt('${al.username}','T',this)">⏱ Tardanza</button>

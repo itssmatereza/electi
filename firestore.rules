@@ -362,6 +362,26 @@ service cloud.firestore {
     }
 
 
+
+    // ═══════════════ FALTAS PROGRAMADAS ═══════════════
+    //
+    // Ausencias avisadas con anticipación que no cuentan como falta. Las lee
+    // el equipo (para que al pasar lista aparezcan como N/A); solo
+    // administración con permiso de asistencia las crea o quita.
+
+    match /colecciones/ausencias {
+
+      allow read: if esEquipo();
+
+      allow create, update: if esAdmin() && permiso('asistencia')
+        && request.resource.data.keys().hasOnly(['items'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 1000;
+
+      allow delete: if false;
+    }
+
+
     // ═══════════════ ANUNCIOS ═══════════════
 
     match /colecciones/anuncios {
