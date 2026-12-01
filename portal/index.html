@@ -5058,8 +5058,35 @@ function alumnosDeSesion(tipo, sedeF, data) {
   data = data || {};
   return state.alumnos.filter(function(a){
     if (sedeF !== 'ALL' && codSede(a.sede) !== sedeF) return false;
-    return alumnoEnSesion(a, tipo) || !!data[a.username];
+    return alumnoEnSesion(a, tipo) || !!data[a.username] || esInvitadoAbierto(a.username, tipo);
   });
+}
+// Invitados voluntarios: un alumno cuya modalidad no tiene clase ese dia
+// (p. ej. ELECTI Nacional un sabado) y que coordinacion invito a venir.
+// Solo puede quedar presente o con tardanza (la tardanza si genera multa);
+// no se le marcan faltas y esa sesion no entra en su porcentaje ni en sus
+// faltas: se cuenta aparte como asistencia voluntaria.
+function esVoluntario(al, tipo) { return !alumnoEnSesion(al, tipo); }
+function esInvitadoAbierto(username, tipo) {
+  const ses = state.attSession || {};
+  return ses.tipo === tipo && !!(ses.invitados && ses.invitados[username]);
+}
+function candidatosInvitado(tipo, data) {
+  return state.alumnos.filter(function(a){
+    return esVoluntario(a, tipo) && !a.suspendido && !data[a.username] && !esInvitadoAbierto(a.username, tipo);
+  }).sort(function(x, y){ return (x.name || '').localeCompare(y.name || ''); });
+}
+function agregarInvitado() {
+  const sel = document.getElementById('att-invitado');
+  if (!sel || !sel.value) { toast('Elige a quién agregar'); return; }
+  if (!state.attSession.invitados) state.attSession.invitados = {};
+  state.attSession.invitados[sel.value] = true;
+  loadAttendance();
+}
+function quitarInvitado(username) {
+  if (state.attSession.invitados) delete state.attSession.invitados[username];
+  delete state.attSession.data[username];
+  loadAttendance();
 }
 const MES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio',
                    'agosto','septiembre','octubre','noviembre','diciembre'];
@@ -5181,7 +5208,7 @@ function abrirSesion(tipo, fecha) {
     }
   }
   state.attSession = { key: tipo + '_' + fecha, tipo: tipo, fecha: fecha,
-                       data: Object.assign({}, state.asistencia[tipo + '_' + fecha] || {}) };
+                       data: Object.assign({}, state.asistencia[tipo + '_' + fecha] || {}), invitados: {} };
   loadAttendance();
   renderCalendario();
   const card = document.getElementById('att-card');
@@ -5215,11 +5242,27 @@ function loadAttendance() {
   if (state.alumnos.length === 0) { grid.innerHTML = '<div class="empty"><p>No hay alumnos registrados aún.</p></div>'; return; }
   const sedeF = document.getElementById('att-sede').value;
   const lista = alumnosDeSesion(tipo, sedeF, saved);
-  if (lista.length === 0) { grid.innerHTML = '<div class="empty"><p>No hay alumnos de esta modalidad con clase este día. Cambia el filtro o revisa la modalidad de cada alumno en Alumnos.</p></div>'; pintarMarcador(); return; }
-  grid.innerHTML = lista.map(al => {
+  const cands = puedeEscribir() ? candidatosInvitado(tipo, saved).filter(function(a){ return sedeF === 'ALL' || codSede(a.sede) === sedeF; }) : [];
+  const agregarHTML = cands.length === 0 ? '' :
+    '<div class="att-row" style="background:var(--off);"><div style="font-size:13px;color:var(--gray);"><strong style="color:var(--navy);">Invitados voluntarios</strong><br>Alumnos de otra modalidad que vienen este día. Cuenta aparte: no suma faltas ni cambia su porcentaje. La tardanza sí genera multa.</div>' +
+    '<div class="att-toggle"><select id="att-invitado" style="padding:7px 8px;border:1px solid var(--border);border-radius:6px;font-family:\'DM Sans\',sans-serif;font-size:13px;max-width:220px;">' +
+    '<option value="">Elegir alumno…</option>' + cands.map(function(a){ return '<option value="' + escP(a.username) + '">' + escP(a.name) + '</option>'; }).join('') +
+    '</select><button class="btn btn-ghost" onclick="agregarInvitado()">+ Agregar invitado</button></div></div>';
+  if (lista.length === 0) { grid.innerHTML = agregarHTML + '<div class="empty"><p>No hay alumnos de esta modalidad con clase este día. Cambia el filtro o revisa la modalidad de cada alumno en Alumnos.</p></div>'; pintarMarcador(); return; }
+  grid.innerHTML = agregarHTML + lista.map(al => {
     const cur = saved[al.username] || '';
     const esT = typeof cur === 'string' && cur.startsWith('T');
     const minutos = esT && cur.includes(':') ? cur.split(':')[1] : '10';
+    if (esVoluntario(al, tipo)) return `<div class="att-row">
+      <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name} <span class="badge badge-navy" style="font-size:10px;">Invitado · voluntario</span></div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
+      <div class="att-toggle">
+        <button class="att-btn presente ${cur==='P'?'selected-p':''}" onclick="setAtt('${al.username}','P',this)">✓ Presente</button>
+        <button class="att-btn tardanza ${esT?'selected-t':''}" onclick="setAtt('${al.username}','T',this)">⏱ Tardanza</button>
+        <input type="number" id="min-${al.username}" value="${minutos}" min="5" step="5" onchange="setMin('${al.username}',this.value)" title="Minutos de atraso"
+          style="width:58px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;display:${esT?'inline-block':'none'};">
+        <button class="att-btn" onclick="quitarInvitado('${al.username}')" title="Quitar de esta sesión (no vino)">Quitar</button>
+      </div>
+    </div>`;
     return `<div class="att-row">
       <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name}</div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
       <div class="att-toggle">
@@ -5243,8 +5286,14 @@ function pintarMarcador() {
   if (!cont || !state.attSession.key) return;
   const sedeF = document.getElementById('att-sede').value;
   const d = state.attSession.data;
-  const lista = alumnosDeSesion(state.attSession.tipo, sedeF, d);
-  let P = 0, T = 0, FJ = 0, FI = 0, NA = 0, sin = 0;
+  let lista = alumnosDeSesion(state.attSession.tipo, sedeF, d);
+  let P = 0, T = 0, FJ = 0, FI = 0, NA = 0, sin = 0, vol = 0;
+  const tipoM = state.attSession.tipo;
+  lista = lista.filter(function(al){
+    if (!esVoluntario(al, tipoM)) return true;
+    if (d[al.username]) vol++;
+    return false;
+  });
   lista.forEach(function(al){
     const v = d[al.username];
     if (v === 'NA') NA++;
@@ -5261,6 +5310,7 @@ function pintarMarcador() {
           chip(FI + ' injustificadas', 'var(--red-bg)', 'var(--red)');
   if (NA > 0) h += chip(NA + ' N/A', 'var(--off)', '#475569');
   if (sin > 0) h += chip(sin + ' sin marcar', 'var(--off)', 'var(--gray)');
+  if (vol > 0) h += chip(vol + (vol === 1 ? ' invitado' : ' invitados'), '#EEF2FF', 'var(--navy)');
   const barra = document.getElementById('att-barra');
   if (barra) {
     barra.classList.add('on');
@@ -5281,7 +5331,7 @@ function marcarTodosPresentes() {
   const lista = alumnosDeSesion(state.attSession.tipo, sedeF, state.attSession.data);
   // Solo rellena los vacíos: nunca sobrescribe una falta ya marcada.
   let n = 0;
-  lista.forEach(function(al){ if (!state.attSession.data[al.username]) { state.attSession.data[al.username] = 'P'; n++; } });
+  lista.forEach(function(al){ if (esVoluntario(al, state.attSession.tipo)) return; if (!state.attSession.data[al.username]) { state.attSession.data[al.username] = 'P'; n++; } });
   if (n === 0) { toast('Ya está marcado todo el grupo'); return; }
   loadAttendance();
   toast(n === 1 ? '1 alumno marcado presente' : n + ' alumnos marcados presentes');
@@ -5290,6 +5340,8 @@ function marcarTodosPresentes() {
 function setAtt(username, status, btn) {
   if (state.attSession.data[username] === 'NA' && !esAdmin()) { toast('Coordinación marcó esta ausencia como N/A. Solo administración puede cambiarla.'); return; }
   if (status === 'NA' && !esAdmin()) return;
+  const alV = state.alumnos.find(function(a){ return a.username === username; });
+  if (alV && esVoluntario(alV, state.attSession.tipo) && status !== 'P' && status !== 'T') return;
   const row = btn.closest('.att-toggle');
   row.querySelectorAll('.att-btn').forEach(b => b.classList.remove('selected-p','selected-a','selected-t','selected-fj','selected-na'));
   const minInp = document.getElementById('min-' + username);
@@ -5351,13 +5403,26 @@ function sincronizarMultas(sessKey) {
       state.multas.splice(idx, 1);
     }
   });
+  // Quien ya no está en la sesión (p. ej. un invitado que se quitó) no
+  // conserva la multa automática de atraso de ese día.
+  const pre = 'auto_' + sessKey + '_';
+  state.multas = state.multas.filter(function(m){
+    return !(m.auto && m.id && m.id.indexOf(pre) === 0 && !sesion[m.id.slice(pre.length)]);
+  });
 }
 
 function getAlumnoStats(username) {
-  let P=0, T=0, FJ=0, FI=0, NA=0;
-  Object.values(state.asistencia).forEach(s => {
-    const v = s[username];
+  let P=0, T=0, FJ=0, FI=0, NA=0, VOL=0;
+  const al = state.alumnos.find(function(a){ return a.username === username; });
+  Object.keys(state.asistencia).forEach(k => {
+    const v = state.asistencia[k][username];
     if (!v) return;
+    // Sesion de otra modalidad (invitado voluntario): cuenta aparte, nunca
+    // como falta ni en el porcentaje. Sus multas por atraso si se cobran.
+    if (al && esVoluntario(al, k.split('_')[0])) {
+      if (v === 'P' || (typeof v === 'string' && v.startsWith('T'))) VOL++;
+      return;
+    }
     if (v === 'NA') NA++;
     else if (v === 'P') P++;
     else if (v === 'FJ') FJ++;
@@ -5368,7 +5433,7 @@ function getAlumnoStats(username) {
   // Acuerdo ELECTI: 1 falta injustificada = 1 falta · 2 justificadas = 1 injustificada. Límite: 2.
   const faltas = FI + FJ * 0.5;
   const pct = total ? Math.round(((P + T) / total) * 100) : null;
-  return { P, T, FJ, FI, NA, total, faltas, pct };
+  return { P, T, FJ, FI, NA, VOL, total, faltas, pct };
 }
 
 function faltasTxt(f) { return f % 1 === 0 ? String(f) : f.toFixed(1); }
@@ -8438,6 +8503,7 @@ function abrirFicha(uid) {
     '<div class="al-cuota-row"><span>Injustificadas <span style="color:var(--gray);font-size:11.5px;">(1 c/u)</span></span><span style="font-weight:700;color:var(--red);">' + st.FI + '</span></div>' +
     '<div class="al-cuota-row"><span>Justificadas <span style="color:var(--gray);font-size:11.5px;">(½ c/u)</span></span><span style="font-weight:700;color:var(--blue);">' + st.FJ + '</span></div>' +
     '<div class="al-cuota-row"><span>Tardanzas</span><span style="font-weight:700;color:var(--yellow);">' + st.T + '</span></div>' +
+    (st.VOL > 0 ? '<div class="al-cuota-row"><span>Sesiones voluntarias <span style="color:var(--gray);font-size:11.5px;">(no cuentan para faltas)</span></span><span style="font-weight:700;color:var(--navy);">' + st.VOL + '</span></div>' : '') +
   '</div></div>';
 
   // Pagos (solo admin)

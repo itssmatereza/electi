@@ -74,6 +74,33 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.match(await toast(page),/Asistencia guardada/);
       assert.equal(await page.evaluate(()=>__FAKE_DB.asistencia['sabado_2026-12-05'].registros.al1),'F');await page.close();
     });
+    await test('invitado de Nacional el sábado: cuenta aparte y la tardanza sí multa',async()=>{
+      const DB=datos();
+      DB.usuarios.nac1={rol:'alumno',name:'Nacional Uno',sede:'NAC',beca:100,plan:'mensual',matricula:'exenta',correo:'n@x.com',email:'n@x.com',onboarding:{hecho:true},claveCambiada:true};
+      DB.pagos.nac1={m:{},mat:true};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{navigate('asistencia');abrirSesion('sabado','2026-12-05');});
+      // no sale en la lista hasta que se agrega como invitado
+      assert.equal(await page.evaluate(()=>document.getElementById('attendance-grid').textContent.includes('Nacional Uno Invitado')),false);
+      assert.equal(await page.evaluate(()=>!!document.querySelector('#att-invitado option[value="nac1"]')),true);
+      await page.evaluate(()=>{document.getElementById('att-invitado').value='nac1';agregarInvitado();});
+      assert.match(await page.evaluate(()=>document.getElementById('attendance-grid').textContent),/Invitado · voluntario/);
+      // marcar todos presentes no toca al invitado; falta injustificada no se le puede poner
+      await page.evaluate(()=>marcarTodosPresentes());
+      assert.equal(await page.evaluate(()=>state.attSession.data.nac1),undefined);
+      await page.evaluate(()=>{const b=document.createElement('div');b.innerHTML='<div class="att-toggle"><button></button></div>';setAtt('nac1','FI',b.querySelector('button'));});
+      assert.equal(await page.evaluate(()=>state.attSession.data.nac1),undefined);
+      await page.evaluate(()=>{const b=[...document.querySelectorAll('.att-btn.tardanza')].find(x=>x.getAttribute('onclick').includes('nac1'));setAtt('nac1','T',b);setMin('nac1',20);});
+      await page.evaluate(()=>saveAttendance());await page.waitForTimeout(300);
+      const st=await page.evaluate(()=>getAlumnoStats('nac1'));
+      assert.equal(st.VOL,1);assert.equal(st.T,0);assert.equal(st.faltas,0);assert.equal(st.total,0);
+      assert.equal(await page.evaluate(()=>state.multas.filter(m=>m.username==='nac1'&&m.auto).map(m=>m.monto).join()),'4');
+      // quitarlo borra la marca y su multa
+      await page.evaluate(()=>{quitarInvitado('nac1');return saveAttendance();});await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(()=>state.multas.filter(m=>m.username==='nac1').length),0);
+      assert.equal(await page.evaluate(()=>getAlumnoStats('nac1').VOL),0);
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});
