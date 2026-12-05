@@ -35,10 +35,19 @@ service cloud.firestore {
              -1;
     }
 
+    // Una cuenta suspendida (o retirada) no tiene rol: el equipo pierde
+    // todos sus permisos aunque tenga la sesión abierta.
     function miRol() {
       return existePerfil(request.auth.uid)
+          && perfil(request.auth.uid).get('suspendido', false) != true
         ? perfil(request.auth.uid).rol
         : '';
+    }
+
+    // Alumno con sesión y sin suspender. Usa la misma lectura del perfil.
+    function activo() {
+      return existePerfil(request.auth.uid)
+          && perfil(request.auth.uid).get('suspendido', false) != true;
     }
 
     function miNivel() {
@@ -143,7 +152,7 @@ service cloud.firestore {
           && request.resource.data.get('acuerdoUrl', '')      == resource.data.get('acuerdoUrl', '')
           && request.resource.data.get('suspendido', false)   == resource.data.get('suspendido', false)
           // Y lo que sí elige el alumno, dentro de lo permitido.
-          && request.resource.data.plan in ['mensual', 'unico']
+          && request.resource.data.get('plan', 'mensual') in ['mensual', 'unico']
           && request.resource.data.onboarding.hecho == true
           && request.resource.data.claveCambiada == true;
     }
@@ -296,6 +305,42 @@ service cloud.firestore {
     }
 
 
+    // ═══════════════ DATOS PRIVADOS DEL ALUMNO ═══════════════
+    //
+    // Cédula, nacimiento, representante, facturación, acuerdo, beca, plan y
+    // matrícula. Los profesores no los leen. El alumno ve los suyos y los
+    // escribe una sola vez, al activar su cupo, sin tocar lo que decide
+    // coordinación (beca, matrícula, acuerdo).
+
+    function camposPrivadosAlumno() {
+      return ['cedula', 'fechaNacimiento', 'mayorAutonomo', 'repNombre', 'repCedula',
+              'repTel', 'repCorreo', 'facturacion', 'plan', 'firma'];
+    }
+
+    function sinActivar(uid) {
+      return perfil(uid).get('rol', '') == 'alumno'
+          && perfil(uid).get('onboarding', {}).get('hecho', false) != true;
+    }
+
+    match /privados/{uid} {
+      allow get: if autenticado()
+        && ((request.auth.uid == uid && activo()) || permiso('datos') || permiso('pagos'));
+      allow list: if permiso('datos') || permiso('pagos');
+
+      allow create: if (permiso('datos') || permiso('pagos'))
+        || (autenticado() && request.auth.uid == uid && sinActivar(uid)
+            && request.resource.data.keys().hasOnly(camposPrivadosAlumno())
+            && request.resource.data.get('plan', 'mensual') in ['mensual', 'unico']);
+
+      allow update: if (permiso('datos') || permiso('pagos'))
+        || (autenticado() && request.auth.uid == uid && sinActivar(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPrivadosAlumno())
+            && request.resource.data.get('plan', 'mensual') in ['mensual', 'unico']);
+
+      allow delete: if esDueno();
+    }
+
+
     // ═══════════════ FOTOS DE PERFIL ═══════════════
     //
     // Las fotos salieron del perfil para que getDocs('usuarios')
@@ -330,13 +375,19 @@ service cloud.firestore {
 
       allow get: if autenticado()
         && (
-          request.auth.uid == uid ||
-          permiso('pagos')
+          (request.auth.uid == uid && activo()) ||
+          permiso('pagos') || permiso('multas')
         );
 
-      allow list: if permiso('pagos');
+      allow list: if permiso('pagos') || permiso('multas');
 
-      allow create, update, delete: if permiso('pagos');
+      // Las multas del alumno viven aquí (campo 'multas'). Con permiso de
+      // multas pero no de pagos solo se puede tocar ese campo.
+      allow create: if permiso('pagos')
+        || (permiso('multas') && request.resource.data.keys().hasOnly(['multas', 'm']));
+      allow update: if permiso('pagos')
+        || (permiso('multas') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['multas']));
+      allow delete: if permiso('pagos');
     }
 
 
@@ -344,7 +395,8 @@ service cloud.firestore {
 
     match /asistencia/{sesion} {
 
-      allow read: if autenticado();
+      // Cada sesión trae las marcas de toda la generación: solo el equipo.
+      allow read: if esEquipo();
 
       allow create, update: if esEquipo() && permiso('asistencia');
 
@@ -352,20 +404,26 @@ service cloud.firestore {
     }
 
 
-    // ═══════════════ MULTAS ═══════════════
+    // ═══════════════ RESUMEN DE ASISTENCIA POR ALUMNO ═══════════════
+    // Lo único de asistencia que lee el alumno: sus propias marcas.
+
+    match /asistenciaAlumno/{uid} {
+      allow get: if autenticado() && ((request.auth.uid == uid && activo()) || esEquipo());
+      allow list: if esEquipo();
+      allow create, update: if esEquipo() && permiso('asistencia')
+        && request.resource.data.keys().hasOnly(['r'])
+        && request.resource.data.r is map;
+      allow delete: if esDueno();
+    }
+
+
+    // ═══════════════ MULTAS (documento antiguo) ═══════════════
+    // Las multas ahora viven en pagos/{uid}. Este documento queda solo como
+    // archivo de consulta para administración; nadie lo vuelve a escribir.
 
     match /colecciones/multas {
-
-      /*
-       * COMPATIBILIDAD TEMPORAL.
-       * El alumno lee el documento completo y filtra sus multas
-       * en JavaScript. Funciona, pero no da privacidad real
-       * entre alumnos a nivel Firestore.
-       */
-
-      allow read: if autenticado();
-
-      allow create, update, delete: if esAdmin();
+      allow read: if esAdmin();
+      allow create, update, delete: if false;
     }
 
 
@@ -373,7 +431,7 @@ service cloud.firestore {
 
     match /colecciones/anuncios {
 
-      allow read: if autenticado();
+      allow read: if activo();
 
       // Publicar y eliminar ocurren reescribiendo el documento, o sea
       // con un update. Sin la condición, un profesor podría vaciar
@@ -388,11 +446,23 @@ service cloud.firestore {
 
     match /colecciones/materiales {
 
-      allow read: if autenticado();
+      allow read: if activo();
 
       allow create: if esEquipo() && permiso('materiales');
       allow update: if permiso('materiales') && (esAdmin() || (esEquipo() && cambioAcotado()));
       allow delete: if esAdmin() && permiso('materiales');
+    }
+
+
+    // ═══════════════ FALTAS PROGRAMADAS (rama faltas-programadas) ═══════════════
+
+    match /colecciones/ausencias {
+      allow read: if esEquipo();
+      allow create, update: if esAdmin() && permiso('asistencia')
+        && request.resource.data.keys().hasOnly(['items'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 1000;
+      allow delete: if false;
     }
 
 

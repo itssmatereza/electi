@@ -25,7 +25,11 @@ async function abrir(browser,DB){
   await page.route(/cdnjs|fonts\./,r=>r.fulfill({body:''}));
   await page.goto('file://'+path.join(root,'portal','index.html'));
   await page.waitForFunction(()=>typeof state!=='undefined'&&state.user&&state.alumnos&&state.alumnos.length>0,null,{timeout:15000});
-  await page.waitForTimeout(400);
+  // Al entrar, administración corre migraciones únicas (datos privados,
+  // resumen de asistencia, multas): se espera a que terminen.
+  await page.waitForTimeout(700);
+  await page.waitForFunction(()=>typeof _migrando==='undefined'||!_migrando,null,{timeout:15000});
+  await page.waitForTimeout(200);
   return {page,errores};
 }
 const toast=page=>page.evaluate(()=>{const t=document.getElementById('toast');return t?t.textContent:'';});
@@ -115,6 +119,77 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await page.evaluate(u=>state.multas.find(m=>m.username===u&&m.auto).monto,u),4);
       assert.equal(await page.evaluate(()=>leerTardanza('T:25').aviso),null);
       assert.equal(await page.evaluate(()=>tarifaAtraso(leerTardanza('T:25').aviso)),2);
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('migración: datos privados aparte, resumen de asistencia y multas en pagos, sin borrar lo viejo',async()=>{
+      const DB=datos();
+      DB.usuarios.al1.cedula='1712345678';DB.usuarios.al1.repNombre='Mamá';DB.usuarios.al1.beca=40;
+      DB.asistencia['sabado_2026-12-05']={registros:{al1:'T:20',al2:'P'}};
+      DB.colecciones.multas.items=[
+        {id:'auto_sabado_2026-12-05_al1',username:'al1',fecha:'2026-12-05',motivo:'Atraso',monto:4,pagada:true,auto:true,cobradaPor:'Mate'},
+        {id:'man_1',username:'al2',fecha:'2026-12-01',motivo:'Libro',monto:5,pagada:false,auto:false}];
+      const {page,errores}=await abrir(browser,DB);
+      const db=await page.evaluate(()=>__FAKE_DB);
+      assert.equal(db.privados.al1.cedula,'1712345678');assert.equal(db.privados.al1.beca,40);
+      assert.equal(db.usuarios.al1.cedula,'1712345678','la copia vieja queda hasta la limpieza');
+      assert.equal(db.asistenciaAlumno.al1.r['sabado_2026-12-05'],'T:20');
+      assert.equal(db.pagos.al1.multas.pagadas['auto_sabado_2026-12-05_al1'].n,'Mate');
+      assert.equal(db.pagos.al2.multas.manuales[0].monto,5);
+      assert.equal(db.colecciones.multas.items.length,2,'el documento viejo no se toca');
+      assert.ok(db.config.general.multasV2&&db.config.general.resumenAsistenciaV1);
+      const mu=await page.evaluate(()=>state.multas.map(m=>m.username+':'+m.monto+':'+m.pagada).sort().join());
+      assert.equal(mu,'al1:4:true,al2:5:false');
+      // limpieza: los perfiles quedan sin datos privados y la app los sigue viendo
+      await page.evaluate(()=>{window.confirm=()=>true;return limpiarPrivadosPerfil();});await page.waitForTimeout(300);
+      const db2=await page.evaluate(()=>__FAKE_DB);
+      assert.equal(db2.usuarios.al1.cedula,undefined);assert.equal(db2.usuarios.al1.beca,undefined);
+      assert.equal(await page.evaluate(()=>state.alumnos.find(a=>a.username==='al1').beca),40);
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('profesor: no lee datos privados ni pagos; su tardanza genera multa sin escribir multas',async()=>{
+      const DB=datos();DB.usuarios.dueno1={rol:'profesor',name:'Profe',claveCambiada:true};
+      DB.privados={al1:{cedula:'1'}};
+      const {page,errores}=await abrir(browser,DB);
+      const calls=await page.evaluate(()=>__fbStats.calls.join('|'));
+      assert.ok(!/privados|getDocs pagos|colecciones\/multas/.test(calls),calls);
+      await page.evaluate(()=>{navigate('asistencia');abrirSesion('sabado','2026-12-05');});
+      await page.evaluate(()=>{const b=[...document.querySelectorAll('.att-btn.tardanza')].find(x=>x.getAttribute('onclick').includes("'al1'"));setAtt('al1','T',b);});
+      await page.evaluate(()=>saveAttendance());await page.waitForTimeout(400);
+      const db=await page.evaluate(()=>__FAKE_DB);
+      assert.equal(db.asistenciaAlumno.al1.r['sabado_2026-12-05'],'T:10:n');
+      assert.equal(db.colecciones.multas.items.length,0);
+      assert.match(await toast(page),/guardada/i);
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('alumno: lee solo lo suyo y ve su asistencia y multas',async()=>{
+      const DB=datos();DB.usuarios.dueno1={rol:'alumno',name:'Ana',sede:'UIO',onboarding:{hecho:true},claveCambiada:true,email:'mate@x.com'};
+      DB.privados={dueno1:{beca:50,plan:'mensual',matricula:'normal'}};
+      DB.pagos.dueno1={m:{},multas:{pagadas:{},manuales:[{id:'man_9',fecha:'2026-12-01',motivo:'Libro',monto:3}]}};
+      DB.asistenciaAlumno={dueno1:{r:{'sabado_2026-12-05':'T:20:a','martes_2026-12-01':'P'}}};
+      DB.config.general={cicloNombre:'Prueba',inicioAnio:2026,inicioMes:11,numCuotas:6};
+      const page=await browser.newPage();const errores=[];page.on('pageerror',e=>errores.push(e.message));
+      await page.addInitScript(`window.__FAKE_DB=${JSON.stringify(DB)};`);
+      await page.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',body:FAKE,headers:{'access-control-allow-origin':'*'}}));
+      await page.route(/cdnjs|fonts\./,r=>r.fulfill({body:''}));
+      await page.goto('file://'+path.join(root,'portal','index.html'));
+      await page.waitForFunction(()=>typeof state!=='undefined'&&state.user&&state.alumnos&&state.alumnos.length===1,null,{timeout:15000});
+      await page.waitForTimeout(400);
+      const calls=await page.evaluate(()=>__fbStats.calls.join('|'));
+      assert.ok(!/getDocs asistencia|colecciones\/multas|getDocs usuarios/.test(calls),calls);
+      assert.equal(await page.evaluate(()=>state.alumnos[0].beca),50);
+      const st=await page.evaluate(()=>getAlumnoStats('dueno1'));assert.equal(st.T,1);assert.equal(st.P,1);
+      assert.equal(await page.evaluate(()=>state.multas.map(m=>m.monto).sort().join()),'3,4');
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('retirar archiva sin borrar pagos y se puede reincorporar',async()=>{
+      const {page,errores}=await abrir(browser,datos());
+      await page.evaluate(()=>{navigate('alumnos');retirarAlumno('al3');return retirarAlumno('al3');});await page.waitForTimeout(300);
+      let db=await page.evaluate(()=>__FAKE_DB);
+      assert.equal(db.usuarios.al3.retirado,true);assert.equal(db.usuarios.al3.suspendido,true);assert.ok(db.pagos.al3);
+      assert.equal(await page.evaluate(()=>state.alumnos.some(a=>a.username==='al3')),false);
+      await page.evaluate(()=>reincorporarAlumno('al3'));await page.waitForTimeout(300);
+      db=await page.evaluate(()=>__FAKE_DB);
+      assert.equal(db.usuarios.al3.retirado,undefined);assert.equal(db.usuarios.al3.suspendido,false);
       assert.deepEqual(errores,[]);await page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{

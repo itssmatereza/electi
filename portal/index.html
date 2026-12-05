@@ -2012,6 +2012,7 @@ tbody tr:hover td { background: var(--off); }
             <button class="btn btn-ghost" onclick="plantillaImport()" title="Descarga la plantilla Excel con las columnas correctas">Plantilla</button>
             <input type="file" id="import-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importarAlumnos(this)">
             <button class="btn btn-ghost" onclick="exportAlumnosExcel()">⬇ Excel</button>
+            <button class="btn btn-ghost" onclick="abrirRetirados()" title="Alumnos retirados: se conservan sus pagos e historial">Retirados</button>
             <button class="btn btn-navy" onclick="abrirNuevoAlumno()">+ Agregar alumno</button>
             </span>
           </div>
@@ -2148,6 +2149,14 @@ tbody tr:hover td { background: var(--off); }
           beca del 100 % y matrícula exenta, y no se puede cambiar. Si el correo ya existe, se le pide iniciar sesión.
           Desactívalo cuando termines de registrar a todos; al activarlo de nuevo sirve el mismo enlace.</p>
         <div id="cfg-registro"></div>
+      </div>
+      <div class="card" style="max-width:620px;" id="cfg-privados-card">
+        <div class="card-head"><div class="card-title">Datos privados de los alumnos</div></div>
+        <p style="font-size:13px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
+          Cédula, fecha de nacimiento, representante, facturación, acuerdo, beca, plan y matrícula ahora se guardan aparte:
+          solo los ven el propio alumno y quien tenga permiso de <b>datos personales</b> o de <b>pagos</b>. Cuando verifiques
+          que las fichas y los pagos se ven bien, quita la copia vieja que todavía tienen los perfiles (los profesores la reciben hasta entonces).</p>
+        <div id="cfg-privados"></div>
       </div>
       <div class="card" style="max-width:620px;">
         <div class="card-head"><div class="card-title">Limpiar asistencias de prueba</div></div>
@@ -2560,6 +2569,15 @@ tbody tr:hover td { background: var(--off); }
       <button class="btn btn-ghost" onclick="closeModal('modal-multa')">Cancelar</button>
       <button class="btn btn-navy" onclick="addMulta()">Registrar</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-retirados">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-title">Alumnos retirados</div>
+    <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:8px;">No aparecen en listas, asistencia ni cobros, y no pueden entrar al portal. Sus pagos, multas e historial se conservan. El borrado definitivo es solo para cuentas de prueba.</p>
+    <div id="retirados-lista"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-retirados')">Cerrar</button></div>
   </div>
 </div>
 
@@ -2983,7 +3001,7 @@ Object.defineProperty(window, 'MESES', { get: getMeses });
 
 let state = {
   user: null, equipo: [], alumnos: [], asistencia: {}, materiales: [],
-  anuncios: [], pagos: {}, multas: [], config: {}, attSession: {}, asistenciaMeta: {},
+  anuncios: [], pagos: {}, multas: [], config: {}, attSession: {}, asistenciaMeta: {}, retirados: [],
   fotos: {},   // cache en memoria: uid -> dataUrl. Se llena bajo demanda.
 };
 
@@ -3054,7 +3072,15 @@ function guardarDoc(col, id, data) {
   sellar(col, id, data, previo);
   const huellaFinal = JSON.stringify(data);
   _escrito[clave] = huellaFinal;
-  return escribirDoc(col, id, data, previo).then(function(){ bitCambio(col, id, previo, data); return true; }).catch(e => {
+  return escribirDoc(col, id, data, previo).then(function(){
+    bitCambio(col, id, previo, data);
+    if (col !== 'asistencia') return true;
+    // Cada alumno tiene su propio resumen de asistencia: es lo único que lee.
+    return actualizarResumenes(id, previo, data).then(function(ok){
+      if (!ok) { delete _escrito[clave]; toast('⚠ La asistencia se guardó, pero no el resumen de algunos alumnos. Pulsa «Guardar» otra vez.'); }
+      return ok;
+    });
+  }).catch(e => {
     delete _escrito[clave];
     console.error('Error guardando ' + clave, e);
     const permiso = e && e.code && String(e.code).indexOf('permission-denied') !== -1;
@@ -3063,6 +3089,122 @@ function guardarDoc(col, id, data) {
   });
 }
 
+
+// ─── RESUMEN DE ASISTENCIA POR ALUMNO ───
+// asistenciaAlumno/{uid} = { r: { 'sabado_2026-12-05': 'P', ... } }
+// El alumno lee solo este documento (antes leía todas las sesiones, con las
+// marcas de toda la generación). Se actualiza por campo al guardar una sesión.
+function escribirResumen(u, cambios) {
+  const campos = {};
+  Object.keys(cambios).forEach(function(k){ campos['r.' + k] = cambios[k]; });
+  return window.fb.updateDoc('asistenciaAlumno', u, campos).catch(function(e){
+    if (String(e && e.code).indexOf('not-found') === -1) throw e;
+    return window.fb.setDoc('asistenciaAlumno', u, { r: cambios });
+  });
+}
+function actualizarResumenes(sessKey, previoTxt, data) {
+  let antes = {};
+  try { antes = (previoTxt && JSON.parse(previoTxt).registros) || {}; } catch (e) { antes = {}; }
+  const ahora = (data && data.registros) || {};
+  const us = {};
+  Object.keys(antes).concat(Object.keys(ahora)).forEach(function(u){ us[u] = 1; });
+  const tareas = Object.keys(us).filter(function(u){ return antes[u] !== ahora[u]; }).map(function(u){
+    const c = {}; c[sessKey] = ahora[u] === undefined ? null : ahora[u];
+    return escribirResumen(u, c).then(function(){ return true; }, function(e){ console.error('Resumen de ' + u, e); return false; });
+  });
+  return Promise.all(tareas).then(function(r){ return r.indexOf(false) === -1; });
+}
+
+// ─── MIGRACIONES (una sola vez, al entrar el dueño o administración) ───
+// 1. Copia los datos privados del perfil a privados/{uid}.
+// 2. Crea el resumen de asistencia de cada alumno.
+// 3. Pasa el estado de las multas del documento compartido a pagos/{uid}.
+// Ninguna borra lo viejo: el documento de multas y la copia en el perfil
+// quedan intactos hasta la limpieza manual.
+async function migracionesPendientes() {
+  if (_migrando || !esAdmin() || !_cargaCompleta) return;
+  _migrando = true;
+  try {
+    if (_privFaltan.length && leePrivados()) {
+      const lista = _privFaltan.slice(); _privFaltan = [];
+      for (const u of lista) {
+        const a = todosLosAlumnos().find(function(x){ return x.username === u; });
+        if (a) await guardarDoc('privados', u, partePrivada(a));
+      }
+    }
+    const cfg = state.config || {};
+    if (!cfg.resumenAsistenciaV1 && tienePermiso('asistencia')) {
+      const porAlumno = {};
+      Object.keys(state.asistencia).forEach(function(k){
+        const ses = state.asistencia[k] || {};
+        Object.keys(ses).forEach(function(u){ (porAlumno[u] = porAlumno[u] || {})[k] = ses[u]; });
+      });
+      const us = Object.keys(porAlumno);
+      let fallos = 0;
+      for (let i = 0; i < us.length; i += 20) {
+        const r = await Promise.all(us.slice(i, i + 20).map(function(u){
+          return window.fb.setDoc('asistenciaAlumno', u, { r: porAlumno[u] }).then(function(){ return true; }, function(){ return false; });
+        }));
+        fallos += r.filter(function(x){ return !x; }).length;
+      }
+      if (!fallos && tienePermiso('config')) { saveConfig({ resumenAsistenciaV1: new Date().toISOString() }); registrar('datos', 'Creó el resumen de asistencia de ' + us.length + ' alumnos'); }
+    }
+    if (_multasViejas && !cfg.multasV2 && (tienePermiso('pagos') || tienePermiso('multas'))) {
+      const calculadas = {}; (state.multas || []).forEach(function(m){ calculadas[m.id] = m; });
+      let pagadas = 0, manuales = 0;
+      _multasViejas.forEach(function(m){
+        if (!m || !m.username) return;
+        const d = multasDoc(m.username, true);
+        const id = m.id || ('man_' + Date.parse(m.fecha || '') + '_' + manuales);
+        if (!m.auto && !d.manuales.some(function(x){ return x.id === id; })) {
+          d.manuales.push({ id: id, fecha: m.fecha || '', motivo: m.motivo || 'Multa', monto: Number(m.monto) || 0,
+                            porNombre: m.porNombre || '', porT: m.porT || '' });
+          manuales++;
+        }
+        if (m.pagada) { d.pagadas[id] = { n: m.cobradaPor || '', t: m.cobradaT || '' }; pagadas++; }
+      });
+      const ok = await save();
+      if (ok && tienePermiso('config')) {
+        saveConfig({ multasV2: new Date().toISOString() });
+        const viejas = {}; _multasViejas.forEach(function(m){ if (m && m.id) viejas[m.id] = 1; });
+        reconstruirMultas();
+        const nuevas = state.multas.filter(function(m){ return m.auto && !viejas[m.id]; });
+        _multasViejas = null;
+        registrar('multas', 'Pasó las multas a los pagos de cada alumno: ' + manuales + ' manuales, ' + pagadas + ' pagadas' +
+          (nuevas.length ? '; aparecen ' + nuevas.length + ' multas por atraso que antes no se habían registrado' : ''));
+        if (nuevas.length) toast('Aparecen ' + nuevas.length + ' multas por atraso que no se habían registrado (sesiones guardadas por profesores). Revísalas en Multas.');
+      }
+    }
+  } catch (e) { console.error('Migraciones', e); }
+  _migrando = false;
+}
+
+// Paso final de la separación: quita la copia vieja de los datos privados de
+// cada perfil. Solo cuando todos los alumnos ya tienen su documento privado.
+async function limpiarPrivadosPerfil() {
+  if (!esDueno() || !puedeEscribir()) return;
+  const sinCopia = todosLosAlumnos().filter(function(a){ return a.__privUsu && !_escrito['privados/' + a.username]; });
+  if (sinCopia.length) { toast('Faltan ' + sinCopia.length + ' alumnos por copiar. Recarga el portal y vuelve a intentarlo.'); return; }
+  const con = todosLosAlumnos().filter(function(a){ return a.__privUsu; });
+  if (!con.length) { toast('Los perfiles ya no tienen datos privados'); return; }
+  if (!confirm('Se quitarán cédula, representante, beca, plan y facturación de los perfiles de ' + con.length + ' alumnos. Esos datos ya están guardados aparte y solo los verá quien tenga permiso de datos personales o pagos.\n\n¿Continuar?')) return;
+  con.forEach(function(a){ a.__guardaPriv = a.__privUsu; delete a.__privUsu; });
+  const ok = await save();
+  if (!ok) { con.forEach(function(a){ a.__privUsu = a.__guardaPriv; delete a.__guardaPriv; }); toast('⚠ No se completó. Intenta de nuevo.'); return; }
+  con.forEach(function(a){ delete a.__guardaPriv; });
+  registrar('datos', 'Quitó los datos privados de ' + con.length + ' perfiles de alumnos');
+  toast('✓ Listo: los profesores ya no reciben datos privados');
+  pintarEstadoPrivados();
+}
+function pintarEstadoPrivados() {
+  const el = document.getElementById('cfg-privados');
+  if (!el) return;
+  const con = todosLosAlumnos().filter(function(a){ return a.__privUsu; }).length;
+  el.innerHTML = con
+    ? '<p style="font-size:13px;color:var(--text);margin-bottom:12px;">' + con + ' perfiles todavía tienen la copia vieja de sus datos privados.</p>' +
+      '<button class="btn btn-navy" onclick="limpiarPrivadosPerfil()">Quitar datos privados de los perfiles</button>'
+    : '<p style="font-size:13px;color:var(--green);font-weight:600;">✓ Ningún perfil tiene datos privados.</p>';
+}
 
 // ─── QUIÉN Y CUÁNDO ───
 // Cada registro guarda quién lo hizo, para que los Excel lo muestren en su
@@ -3088,12 +3230,15 @@ function sellar(col, id, data, previoTxt) {
     }
     if (col === 'pagos') {
       const A = antes || {};
-      const reg = data.reg = data.reg || {};
-      if (!!A.mat !== !!data.mat) reg.mat = { n: quien, t: t };
-      if (!!A.unico !== !!data.unico) reg.unico = { n: quien, t: t };
+      // Solo se crea 'reg' cuando cambia una cuota: un cambio de multas no
+      // debe tocar ningún otro campo del documento.
+      const nuevos = {};
+      if (!!A.mat !== !!data.mat) nuevos.mat = { n: quien, t: t };
+      if (!!A.unico !== !!data.unico) nuevos.unico = { n: quien, t: t };
       const ma = A.m || {}, mb = data.m || {};
       const ks = {}; Object.keys(ma).concat(Object.keys(mb)).forEach(function(k){ ks[k] = 1; });
-      Object.keys(ks).forEach(function(k){ if (!!ma[k] !== !!mb[k]) reg[k] = { n: quien, t: t }; });
+      Object.keys(ks).forEach(function(k){ if (!!ma[k] !== !!mb[k]) nuevos[k] = { n: quien, t: t }; });
+      if (Object.keys(nuevos).length) data.reg = Object.assign(data.reg || {}, nuevos);
       return;
     }
     if (col === 'colecciones' && id === 'multas') {
@@ -3111,7 +3256,7 @@ function sellar(col, id, data, previoTxt) {
     if (col === 'usuarios' && antes) {
       const ks = {}; Object.keys(antes).concat(Object.keys(data)).forEach(function(k){ ks[k] = 1; });
       const cambio = Object.keys(ks).some(function(k){
-        return META_ALUMNO.indexOf(k) === -1 && JSON.stringify(antes[k]) !== JSON.stringify(data[k]);
+        return META_ALUMNO.indexOf(k) === -1 && CAMPOS_PRIVADOS.indexOf(k) === -1 && JSON.stringify(antes[k]) !== JSON.stringify(data[k]);
       });
       if (!cambio) return;
       data.modificadoPor = quien; data.modificadoT = t;
@@ -3153,7 +3298,7 @@ function registrar(tipo, texto, objetivo) {
 }
 
 function bitNombre(uid) {
-  const a = (state.alumnos || []).concat(state.equipo || []).find(function(x){ return x.username === uid; });
+  const a = (state.alumnos || []).concat(state.retirados || [], state.equipo || []).find(function(x){ return x.username === uid; });
   return a ? (a.name || uid) : uid;
 }
 function bitValor(v) {
@@ -3196,13 +3341,15 @@ function bitCambio(col, id, previoTxt, nuevo) {
     let antes = null;
     try { antes = previoTxt ? JSON.parse(previoTxt) : null; } catch (e) { antes = null; }
     const partes = [];
-    if (col === 'usuarios') {
+    if (col === 'usuarios' || col === 'privados') {
       const nombre = bitNombre(id);
       if (!antes) return;
       const claves = {};
       Object.keys(antes).concat(Object.keys(nuevo)).forEach(function(k){ claves[k] = 1; });
       Object.keys(claves).forEach(function(k){
         if (k === '_id' || k === 'pass' || k === 'fotoUrl' || META_ALUMNO.indexOf(k) !== -1) return;
+        // En el perfil, los datos privados solo se quitan (pasaron a 'privados').
+        if (col === 'usuarios' && CAMPOS_PRIVADOS.indexOf(k) !== -1) return;
         const a = JSON.stringify(antes[k]), b = JSON.stringify(nuevo[k]);
         if (a === b) return;
         if (k === 'acuerdoUrl') { partes.push(nuevo[k] ? 'subió el acuerdo firmado' : 'quitó el acuerdo firmado'); return; }
@@ -3370,22 +3517,55 @@ function save() {
   // Los alumnos se intentan guardar siempre que sea administración: si se le
   // revocó 'equipo', Firestore rechaza, guardarDoc avisa y save() devuelve false,
   // en vez de omitir el cambio en silencio y perderlo al recargar.
-  if (esAdmin()) state.alumnos.forEach(a => tareas.push(guardarDoc('usuarios', a.username, limpiarAlumno(a))));
-  if (tienePermiso('pagos')) Object.keys(state.pagos).forEach(uid => tareas.push(guardarDoc('pagos', uid, state.pagos[uid])));
-  if (esAdmin()) tareas.push(guardarDoc('colecciones', 'multas', { items: state.multas }));
+  if (esAdmin()) todosLosAlumnos().forEach(a => tareas.push(guardarDoc('usuarios', a.username, limpiarAlumno(a))));
+  if (esAdmin() && leePrivados()) todosLosAlumnos().forEach(a => {
+    const priv = partePrivada(a);
+    if (Object.keys(priv).length || _escrito['privados/' + a.username]) tareas.push(guardarDoc('privados', a.username, priv));
+  });
+  // Las multas viven dentro del documento de pagos de cada alumno.
+  if (tienePermiso('pagos') || tienePermiso('multas')) Object.keys(state.pagos).forEach(uid => tareas.push(guardarDoc('pagos', uid, state.pagos[uid])));
   if(tienePermiso('asistencia')) Object.keys(state.asistencia).forEach(k => tareas.push(guardarDoc('asistencia', k, docAsistencia(k))));
   if(tienePermiso('anuncios')) tareas.push(guardarDoc('colecciones', 'anuncios', { items: state.anuncios }));
   if(tienePermiso('materiales')) tareas.push(guardarDoc('colecciones', 'materiales', { items: state.materiales }));
   return Promise.all(tareas).then(function(r){ return r.indexOf(false) === -1; });
 }
 
+// ─── DATOS PRIVADOS DEL ALUMNO ───
+// Cédula, nacimiento, representante, facturación, acuerdo, beca, plan y
+// matrícula viven en 'privados/{uid}', que solo leen el propio alumno y
+// quien tiene permiso de datos personales o de pagos. El perfil de
+// 'usuarios' (que ve todo el equipo) queda con lo académico.
+// Transición: mientras no se pulse «Quitar datos privados de los perfiles»
+// en Configuración, el perfil conserva la copia vieja tal como estaba
+// (__privUsu) para no perder nada si hubiera que volver atrás.
+const CAMPOS_PRIVADOS = ['cedula', 'fechaNacimiento', 'mayorAutonomo', 'repNombre', 'repCedula', 'repTel',
+  'repCorreo', 'facturacion', 'acuerdoUrl', 'beca', 'matricula', 'plan', 'firma'];
+function partePrivada(a) {
+  const o = {};
+  CAMPOS_PRIVADOS.forEach(function(k){ if (a[k] !== undefined) o[k] = a[k]; });
+  return o;
+}
+function leePrivados() { return tienePermiso('datos') || tienePermiso('pagos'); }
 function limpiarAlumno(a) {
   const o = Object.assign({}, a);
-  delete o._id; delete o.pass;
+  delete o._id; delete o.pass; delete o.__privUsu;
   // La foto vive en la coleccion 'fotos', nunca dentro del perfil.
   delete o.fotoUrl;
+  CAMPOS_PRIVADOS.forEach(function(k){ delete o[k]; });
+  Object.assign(o, a.__privUsu || {});
   o.rol = 'alumno';
   return o;
+}
+function todosLosAlumnos() { return state.alumnos.concat(state.retirados || []); }
+// Alta de un perfil de alumno en las dos colecciones.
+async function crearPerfilAlumno(uid, a) {
+  await window.fb.setDoc('usuarios', uid, limpiarAlumno(a));
+  _escrito['usuarios/' + uid] = JSON.stringify(limpiarAlumno(a));
+  const priv = partePrivada(a);
+  if (Object.keys(priv).length) {
+    await window.fb.setDoc('privados', uid, priv);
+    _escrito['privados/' + uid] = JSON.stringify(priv);
+  }
 }
 
 // ─── FOTOS DE PERFIL (coleccion aparte) ───
@@ -3568,26 +3748,35 @@ async function cargarDatosAlumno(uid, previa) {
   // La configuracion define el ciclo, y el ciclo define que sesiones pedir.
   // Es el unico dato que hay que esperar antes de lanzar el resto.
   const cfgPrevio = await p.config.then(valorPrecargado);
-  const [perfil, misPagos, asistencia, multasD, anunciosD, materialesD, cfg] = await Promise.all([
+  // El alumno lee solo lo suyo: su perfil, sus datos privados, sus pagos (con
+  // sus multas) y su resumen de asistencia. Antes leia todas las sesiones del
+  // ciclo y el documento de multas de toda la generacion.
+  const [perfil, priv, misPagos, resumen, anunciosD, materialesD, cfg] = await Promise.all([
     window.fb.getDoc('usuarios', uid),
+    window.fb.getDoc('privados', uid).catch(() => null),
     window.fb.getDoc('pagos', uid).catch(() => null),
-    asistenciaDelCiclo(cfgPrevio).catch(function(e){ console.error('Fallo al cargar asistencia', e); return []; }),
-    window.fb.getDoc('colecciones', 'multas').catch(() => null),
+    window.fb.getDoc('asistenciaAlumno', uid).catch(() => null),
     p.anuncios.then(valorPrecargado),
     p.materiales.then(valorPrecargado),
     Promise.resolve(cfgPrevio),
   ]);
   state.equipo = [];
-  state.alumnos = perfil ? [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, { username: uid })))))] : [];
+  state.retirados = [];
+  state.alumnos = perfil ? [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, priv ? limpiarId(priv) : {}, { username: uid })))))] : [];
   state.pagos = {};
   if (misPagos) { const o = Object.assign({}, misPagos); delete o._id; state.pagos[uid] = o; }
   state.asistencia = {};
-  asistencia.forEach(s => { state.asistencia[s._id] = s.registros || {}; });
+  const rg = rangoCiclo(cfgPrevio);
+  const marcas = (resumen && resumen.r) || {};
+  Object.keys(marcas).forEach(function(k){
+    const f = k.split('_')[1] || '';
+    if (marcas[k] && f >= rg.desde && f <= rg.hasta) { state.asistencia[k] = {}; state.asistencia[k][uid] = marcas[k]; }
+  });
   state.asistenciaMeta = {};
-  state.multas     = ((multasD && multasD.items) || []).filter(m => m.username === uid);
   state.anuncios   = (anunciosD && anunciosD.items) || [];
   state.materiales = (materialesD && materialesD.items) || [];
   state.config     = cfg || {};
+  reconstruirMultas();
   _cargaCompleta = true;   // el alumno no escribe colecciones compartidas
   return perfil;
 }
@@ -3616,12 +3805,17 @@ async function cargarDatos(rol, previa) {
       return v;
     });
   }
-  const [usuarios, pagos, asistencia, multasD, anunciosD, materialesD, cfg] = await Promise.all([
+  const leerPriv = esAdministrador && leePrivados();
+  const [usuarios, privados, pagos, asistencia, multasD, anunciosD, materialesD, cfg] = await Promise.all([
     critico(window.fb.getDocs('usuarios'), 'alumnos y equipo'),
+    leerPriv ? critico(window.fb.getDocs('privados'), 'datos de alumnos') : Promise.resolve([]),
     // Los profesores no tienen permiso de lectura sobre pagos (por reglas de seguridad)
-    leerPagos ? critico(window.fb.getDocs('pagos'), 'pagos') : Promise.resolve([]),
+    (leerPagos || tienePermiso('multas')) ? critico(window.fb.getDocs('pagos'), 'pagos') : Promise.resolve([]),
     p.config.then(valorPrecargado).then(asistenciaEquipo).then(null, function(e){ _erroresCarga.push('asistencia'); console.error('Fallo al cargar asistencia', e); return null; }),
-    esAdministrador ? critico(window.fb.getDoc('colecciones', 'multas'), 'multas') : Promise.resolve(null),
+    // El documento viejo de multas solo se lee hasta pasarlo a pagos/{uid}.
+    p.config.then(valorPrecargado).then(function(c){
+      return (esAdministrador && !(c && c.multasV2)) ? critico(window.fb.getDoc('colecciones', 'multas'), 'multas') : null;
+    }),
     criticoPre(p.anuncios, 'anuncios'),
     criticoPre(p.materiales, 'materiales'),
     p.config.then(valorPrecargado),
@@ -3629,8 +3823,21 @@ async function cargarDatos(rol, previa) {
   const listaUsuarios = usuarios || [];
   state.equipo  = listaUsuarios.filter(u => u.rol === 'dueno' || u.rol === 'admin' || u.rol === 'profesor')
                           .map(u => Object.assign({}, u, { username: u._id }));
-  state.alumnos = listaUsuarios.filter(u => u.rol === 'alumno')
-                          .map(u => normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, u, { username: u._id }))))));
+  const privPorId = {};
+  (privados || []).forEach(function(d){ privPorId[d._id] = limpiarId(d); });
+  _privFaltan = [];
+  const todos = listaUsuarios.filter(u => u.rol === 'alumno').map(function(u){
+    const a = normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, u, { username: u._id })))));
+    // Copia vieja del perfil, intacta hasta la limpieza.
+    const viejo = {};
+    CAMPOS_PRIVADOS.forEach(function(k){ if (u[k] !== undefined) viejo[k] = JSON.parse(JSON.stringify(u[k])); });
+    if (Object.keys(viejo).length) a.__privUsu = viejo;
+    if (privPorId[a.username]) Object.assign(a, privPorId[a.username]);
+    else if (leerPriv && Object.keys(viejo).length) _privFaltan.push(a.username);
+    return a;
+  });
+  state.alumnos   = todos.filter(a => !a.retirado);
+  state.retirados = todos.filter(a => a.retirado);
   state.pagos = {};
   (pagos || []).forEach(p => { const o = Object.assign({}, p); delete o._id; state.pagos[p._id] = o; });
   state.asistencia = {};
@@ -3641,21 +3848,25 @@ async function cargarDatos(rol, previa) {
     ['porNombre', 'actualizado', 'creadoPorNombre', 'creadoT'].forEach(function(k){ if (s[k]) m[k] = s[k]; });
     if (Object.keys(m).length) state.asistenciaMeta[s._id] = m;
   });
-  state.multas     = esAdministrador ? ((multasD && multasD.items) || []) : [];
+  _multasViejas    = (esAdministrador && multasD) ? (multasD.items || []) : null;
   state.anuncios   = (anunciosD && anunciosD.items) || [];
   state.materiales = (materialesD && materialesD.items) || [];
   state.config     = cfg || {};
+  reconstruirMultas();
   // Registrar huellas para no reescribir lo ya cargado
-  state.alumnos.forEach(a => { _escrito['usuarios/' + a.username] = JSON.stringify(limpiarAlumno(a)); });
+  todosLosAlumnos().forEach(a => { _escrito['usuarios/' + a.username] = JSON.stringify(limpiarAlumno(a)); });
+  todosLosAlumnos().forEach(a => { if (privPorId[a.username]) _escrito['privados/' + a.username] = JSON.stringify(privPorId[a.username]); });
   Object.keys(state.pagos).forEach(uid => { _escrito['pagos/' + uid] = JSON.stringify(state.pagos[uid]); });
   Object.keys(state.asistencia).forEach(k => { _escrito['asistencia/' + k] = JSON.stringify(docAsistencia(k)); });
-  _escrito['colecciones/multas'] = JSON.stringify({ items: state.multas });
   _escrito['colecciones/anuncios'] = JSON.stringify({ items: state.anuncios });
   _escrito['colecciones/materiales'] = JSON.stringify({ items: state.materiales });
   _escrito['config/general'] = JSON.stringify(state.config);
   _cargaCompleta = _erroresCarga.length === 0;
   if (!_cargaCompleta) avisarCargaIncompleta();
+  else setTimeout(migracionesPendientes, 400);
 }
+function limpiarId(d) { const o = Object.assign({}, d); delete o._id; return o; }
+let _privFaltan = [], _multasViejas = null, _migrando = false;
 
 function badgeSede(s) {
   const sd = codSede(s);
@@ -3685,7 +3896,8 @@ const PERMISOS_DEFINIDOS = [
   ['alumnos','Crear y editar alumnos'], ['pagos','Pagos y cuotas'], ['postulaciones','Postulaciones web'],
   ['registro','Registro de cambios'], ['config','Configuración'],
   ['equipo','Gestión de equipo'], ['asistencia','Asistencia'],
-  ['materiales','Materiales'], ['anuncios','Anuncios']
+  ['materiales','Materiales'], ['anuncios','Anuncios'],
+  ['multas','Multas'], ['datos','Datos personales de alumnos']
 ];
 function permisoPerfil(user,k){
   if(!user)return false;
@@ -3699,7 +3911,7 @@ function tienePermiso(k){return permisoPerfil(state.user,k);}
 function paginaAutorizada(p){
   const areas={pagos:'pagos',postulaciones:'postulaciones',registro:'registro',
     config:'config',equipo:'equipo',asistencia:'asistencia',historial:'asistencia',
-    materiales:'materiales',anuncios:'anuncios'};
+    materiales:'materiales',anuncios:'anuncios',multas:'multas'};
   return !areas[p]||tienePermiso(areas[p]);
 }
 
@@ -4170,7 +4382,7 @@ function navigate(page) {
     state.attSession = {};
   }
   if (!paginaAutorizada(page)) { toast('No tienes acceso a esta sección'); return; }
-  if(page==='multas' && !esAdmin()){toast('Sección exclusiva de administración');return;}
+  if(page==='multas' && !(esAdmin() && tienePermiso('multas'))){toast('No tienes permiso para ver las multas');return;}
   // Alumnos: los profesores entran en modo consulta (sin datos financieros ni de representantes)
   if (page === 'alumnos' && miNivel() < NIVEL_ROL.profesor) { toast('Sección exclusiva del equipo'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -5378,32 +5590,55 @@ function setAviso(username, on) {
   pintarMarcador();
 }
 
-function sincronizarMultas(sessKey) {
-  if (!state.multas) state.multas = [];
-  const sesion = state.asistencia[sessKey] || {};
-  const [tipo, fecha] = sessKey.split('_');
-  Object.keys(sesion).forEach(u => {
-    const v = sesion[u];
-    const id = 'auto_' + sessKey + '_' + u;
-    const idx = state.multas.findIndex(m => m.id === id);
-    if (typeof v === 'string' && v.startsWith('T')) {
-      const t = leerTardanza(v);
-      const min = t.min;
-      const monto = Math.ceil(min / 10) * tarifaAtraso(t.aviso);
-      const nota = t.aviso === true ? ' (avisó)' : t.aviso === false ? ' (sin aviso)' : '';
-      const rec = { id, username: u, fecha, motivo: 'Atraso ' + min + ' min' + nota + ' — ' + nombreTipo(tipo).toLowerCase(), monto, pagada: idx >= 0 ? state.multas[idx].pagada : false, auto: true };
-      if (idx >= 0) state.multas[idx] = rec; else state.multas.push(rec);
-    } else if (idx >= 0) {
-      state.multas.splice(idx, 1);
-    }
-  });
-  // Quien ya no está en la sesión (p. ej. un invitado que se quitó) no
-  // conserva la multa automática de atraso de ese día.
-  const pre = 'auto_' + sessKey + '_';
-  state.multas = state.multas.filter(function(m){
-    return !(m.auto && m.id && m.id.indexOf(pre) === 0 && !sesion[m.id.slice(pre.length)]);
-  });
+// ─── MULTAS ───
+// Las multas por atraso no se guardan: se calculan desde la asistencia. Así el
+// profesor que marca una tardanza no necesita permiso de multas y nunca quedan
+// desfasadas. En pagos/{uid}.multas se guarda solo lo que decide coordinación:
+//   pagadas    { id: { n, t } }  quién la cobró y cuándo
+//   exoneradas { id: { n, t } }  atrasos perdonados
+//   manuales   [ { id, fecha, motivo, monto, porNombre, porT } ]
+function multasDoc(u, crear) {
+  if (!state.pagos[u]) { if (!crear) return null; state.pagos[u] = { m: {} }; }
+  const p = state.pagos[u];
+  if (!p.multas) { if (!crear) return null; p.multas = {}; }
+  const d = p.multas;
+  if (crear) { d.pagadas = d.pagadas || {}; d.exoneradas = d.exoneradas || {}; d.manuales = d.manuales || []; }
+  return d;
 }
+function reconstruirMultas() {
+  const out = [];
+  Object.keys(state.asistencia || {}).forEach(function(k){
+    const ses = state.asistencia[k] || {};
+    const [tipo, fecha] = k.split('_');
+    const meta = (state.asistenciaMeta || {})[k] || {};
+    Object.keys(ses).forEach(function(u){
+      const v = ses[u];
+      if (typeof v !== 'string' || !v.startsWith('T')) return;
+      const id = 'auto_' + k + '_' + u;
+      const d = multasDoc(u, false) || {};
+      if (d.exoneradas && d.exoneradas[id]) return;
+      const t = leerTardanza(v);
+      const nota = t.aviso === true ? ' (avisó)' : t.aviso === false ? ' (sin aviso)' : '';
+      const pg = d.pagadas && d.pagadas[id];
+      out.push({ id: id, username: u, fecha: fecha, auto: true,
+        motivo: 'Atraso ' + t.min + ' min' + nota + ' — ' + nombreTipo(tipo).toLowerCase(),
+        monto: Math.ceil(t.min / 10) * tarifaAtraso(t.aviso), pagada: !!pg,
+        porNombre: meta.porNombre || '', porT: meta.actualizado || '',
+        cobradaPor: pg ? pg.n || '' : '', cobradaT: pg ? pg.t || '' : '' });
+    });
+  });
+  Object.keys(state.pagos || {}).forEach(function(u){
+    const d = multasDoc(u, false);
+    ((d && d.manuales) || []).forEach(function(m){
+      const pg = d.pagadas && d.pagadas[m.id];
+      out.push(Object.assign({}, m, { username: u, auto: false, pagada: !!pg,
+        cobradaPor: pg ? pg.n || '' : '', cobradaT: pg ? pg.t || '' : '' }));
+    });
+  });
+  state.multas = out;
+}
+// Compatibilidad con quien la llamaba al guardar una sesión.
+function sincronizarMultas() { reconstruirMultas(); }
 
 function getAlumnoStats(username) {
   let P=0, T=0, FJ=0, FI=0, NA=0, VOL=0;
@@ -6090,7 +6325,7 @@ function renderAlumnos() {
     <td><span class="badge ${badgeSede(a.sede)}">${nombreSede(a.sede)}</span></td>
     <td>${a.beca > 0 ? `<span class="badge badge-navy">${a.beca}%</span>` : '<span style="color:var(--gray);">—</span>'}</td>
     <td style="font-size:13px;">${a.plan === 'unico' ? 'Pago único' : 'Mensual'}</td>
-    <td style="white-space:nowrap;"><button class="btn btn-sky" style="margin-right:6px;font-size:12px;" onclick="generarAcuerdo('${a.username}')">📄 Acuerdo</button><button class="btn btn-ghost" style="margin-right:6px;" onclick="editAlumno('${a.username}')">Editar</button><button class="btn btn-ghost" style="margin-right:6px;" title="${a.suspendido ? 'Reactivar acceso' : 'Suspender acceso'}" onclick="toggleSuspension('${a.username}')">${a.suspendido ? '▶' : '⛔'}</button><button class="btn btn-red" onclick="deleteAlumno('${a.username}')">${delPend === a.username ? '¿Confirmar?' : 'Eliminar'}</button></td>
+    <td style="white-space:nowrap;"><button class="btn btn-sky" style="margin-right:6px;font-size:12px;" onclick="generarAcuerdo('${a.username}')">📄 Acuerdo</button><button class="btn btn-ghost" style="margin-right:6px;" onclick="editAlumno('${a.username}')">Editar</button><button class="btn btn-ghost" style="margin-right:6px;" title="${a.suspendido ? 'Reactivar acceso' : 'Suspender acceso'}" onclick="toggleSuspension('${a.username}')">${a.suspendido ? '▶' : '⛔'}</button><button class="btn btn-red" onclick="retirarAlumno('${a.username}')">${delPend === a.username ? '¿Confirmar?' : 'Retirar'}</button></td>
   </tr>
 `).join('');
 }
@@ -6647,6 +6882,7 @@ async function addAlumno() {
       if (idx >= 0) {
         state.alumnos[idx] = JSON.parse(antesA);
         _escrito['usuarios/' + editU] = JSON.stringify(limpiarAlumno(state.alumnos[idx]));
+        delete _escrito['privados/' + editU];
       }
       toast('⚠ Los cambios del alumno no se guardaron. Revisa tu conexión e intenta de nuevo.');
       return;
@@ -6669,9 +6905,8 @@ async function addAlumno() {
     try {
       uidCreado = await window.fb.crearUsuarioAuth(email, pass);
       const nuevo = Object.assign({ username: uidCreado, email: email, rol: 'alumno', creadoPor: quienSoy(), creadoT: new Date().toISOString() }, datos);
-      await window.fb.setDoc('usuarios', uidCreado, limpiarAlumno(nuevo));
+      await crearPerfilAlumno(uidCreado, nuevo);
       await window.fb.confirmarUsuarioAuth();
-      _escrito['usuarios/' + uidCreado] = JSON.stringify(limpiarAlumno(nuevo));
       if (fotoUrl) await guardarFoto(uidCreado, fotoUrl).catch(function(){});
       state.alumnos.push(nuevo);
       closeModal('modal-alumno');
@@ -6697,37 +6932,103 @@ async function addAlumno() {
 }
 
 let delPend = null;
-async function deleteAlumno(u) {
+// «Retirar» archiva: el alumno sale de las listas y pierde el acceso, pero se
+// conservan su perfil, pagos, multas e historial. Se puede reincorporar.
+async function retirarAlumno(u) {
   if (!soloEditorAlumnos()) return;
   if (!puedeEscribir()) return;
   if (delPend !== u) {
     delPend = u;
-    toast('Pulsa "¿Confirmar?" para eliminar definitivamente');
+    toast('Pulsa "¿Confirmar?" para retirar al alumno. Se conservan sus pagos e historial.');
     renderAlumnos();
     setTimeout(() => { if (delPend === u) { delPend = null; renderAlumnos(); } }, 4000);
     return;
   }
-  const i = state.alumnos.findIndex(a => a.username === u);
-  let correoBorrado = '';
-  if (i >= 0) {
-    correoBorrado = state.alumnos[i].email || '';
-    state.alumnos.splice(i, 1);
-    delete _escrito['usuarios/' + u];
-    delete _escrito['pagos/' + u];
-    delete state.pagos[u];
-    state.multas = state.multas.filter(m => m.username !== u);
-    // Quitar sus registros de asistencia Y persistirlos: antes solo se borraban en memoria
-    const sesionesTocadas = [];
-    Object.keys(state.asistencia).forEach(k => {
-      if (state.asistencia[k][u] !== undefined) { delete state.asistencia[k][u]; sesionesTocadas.push(k); }
-    });
-    await window.fb.delDoc('usuarios', u).catch(() => {});
-    await window.fb.delDoc('pagos', u).catch(() => {});
-    sesionesTocadas.forEach(k => guardarDoc('asistencia', k, docAsistencia(k)));
-    guardarDoc('colecciones', 'multas', { items: state.multas });
-  }
   delPend = null;
-  if (i >= 0) registrar('alumnos', 'Eliminó del portal a ' + bitNombre(u) + (correoBorrado ? ' (' + correoBorrado + ')' : ''), u);
+  const i = state.alumnos.findIndex(a => a.username === u);
+  if (i < 0) return;
+  const a = state.alumnos[i];
+  const antes = { retirado: a.retirado, suspendido: a.suspendido, retiradoT: a.retiradoT, retiradoPor: a.retiradoPor };
+  Object.assign(a, { retirado: true, suspendido: true, retiradoT: new Date().toISOString(), retiradoPor: quienSoy() });
+  state.alumnos.splice(i, 1);
+  state.retirados.push(a);
+  renderAlumnos();
+  let ok = false;
+  try { ok = await save(); } catch (e) { ok = false; }
+  if (!ok) {
+    Object.assign(a, antes);
+    state.retirados.splice(state.retirados.indexOf(a), 1);
+    state.alumnos.splice(i, 0, a);
+    renderAlumnos();
+    toast('⚠ No se pudo retirar. Intenta de nuevo.');
+    return;
+  }
+  registrar('alumnos', 'Retiró a ' + bitNombre(u) + ' (se conservan sus pagos e historial)', u);
+  toast('Alumno retirado. Lo encuentras en «Retirados».');
+}
+async function reincorporarAlumno(u) {
+  if (!soloEditorAlumnos() || !puedeEscribir()) return;
+  const i = state.retirados.findIndex(a => a.username === u);
+  if (i < 0) return;
+  const a = state.retirados[i];
+  const antes = JSON.stringify(a);
+  delete a.retirado; delete a.retiradoT; delete a.retiradoPor; a.suspendido = false;
+  state.retirados.splice(i, 1);
+  state.alumnos.push(a);
+  let ok = false;
+  try { ok = await save(); } catch (e) { ok = false; }
+  if (!ok) {
+    state.alumnos.splice(state.alumnos.indexOf(a), 1);
+    state.retirados.splice(i, 0, JSON.parse(antes));
+    toast('⚠ No se pudo reincorporar. Intenta de nuevo.');
+  } else {
+    registrar('alumnos', 'Reincorporó a ' + bitNombre(u), u);
+    toast('✓ ' + a.name + ' vuelve a estar activo');
+  }
+  abrirRetirados();
+  renderAlumnos();
+}
+function abrirRetirados() {
+  const cont = document.getElementById('retirados-lista');
+  if (!cont) return;
+  const R = state.retirados || [];
+  cont.innerHTML = R.length === 0 ? '<div class="empty"><p>No hay alumnos retirados.</p></div>' :
+    R.map(function(a){
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;">' +
+        '<div><strong>' + escP(a.name) + '</strong><br><span style="font-size:12px;color:var(--gray);">' + escP(a.email || '') +
+        (a.retiradoT ? ' · retirado el ' + escP(formatDate(String(a.retiradoT).slice(0, 10))) : '') + (a.retiradoPor ? ' por ' + escP(a.retiradoPor) : '') + '</span></div>' +
+        '<span style="display:flex;gap:8px;">' +
+        '<button class="btn btn-ghost" style="font-size:12px;padding:5px 12px;" onclick="reincorporarAlumno(\'' + a.username + '\')">Reincorporar</button>' +
+        (esDueno() ? '<button class="btn btn-red" style="font-size:12px;padding:5px 12px;" onclick="deleteAlumno(\'' + a.username + '\')">Borrar definitivamente</button>' : '') +
+        '</span></div>';
+    }).join('');
+  openModal('modal-retirados');
+}
+
+// Borrado definitivo: solo para cuentas de prueba, solo desde «Retirados» y
+// solo el dueño. Borra perfil, datos privados, pagos y su resumen de asistencia.
+async function deleteAlumno(u) {
+  if (!esDueno() || !puedeEscribir()) return;
+  const i = state.retirados.findIndex(a => a.username === u);
+  if (i < 0) return;
+  const a = state.retirados[i];
+  if (!confirm('Borrar definitivamente a ' + a.name + '.\n\nSolo para cuentas de prueba: se borran su perfil, sus datos, sus pagos, sus multas y su historial de asistencia, y no se puede deshacer.\n\n¿Continuar?')) return;
+  const correoBorrado = a.email || '';
+  state.retirados.splice(i, 1);
+  delete _escrito['usuarios/' + u]; delete _escrito['privados/' + u]; delete _escrito['pagos/' + u];
+  delete state.pagos[u];
+  const sesionesTocadas = [];
+  Object.keys(state.asistencia).forEach(k => {
+    if (state.asistencia[k][u] !== undefined) { delete state.asistencia[k][u]; sesionesTocadas.push(k); }
+  });
+  await window.fb.delDoc('usuarios', u).catch(() => {});
+  await window.fb.delDoc('privados', u).catch(() => {});
+  await window.fb.delDoc('pagos', u).catch(() => {});
+  await window.fb.delDoc('asistenciaAlumno', u).catch(() => {});
+  sesionesTocadas.forEach(k => guardarDoc('asistencia', k, docAsistencia(k)));
+  reconstruirMultas();
+  registrar('alumnos', 'Borró definitivamente a ' + bitNombre(u) + (correoBorrado ? ' (' + correoBorrado + ')' : ''), u);
+  closeModal('modal-retirados');
   renderAlumnos();
   mostrarAvisoBorrado(correoBorrado);
 }
@@ -6826,7 +7127,7 @@ async function exportData() {
   }
   const data = {
     postulaciones: postulaciones,
-    alumnos: state.alumnos, asistencia: state.asistencia,
+    alumnos: state.alumnos, retirados: state.retirados || [], asistencia: state.asistencia,
     materiales: state.materiales, anuncios: state.anuncios, pagos: state.pagos, multas: state.multas,
     equipo: state.equipo, config: state.config,
     exportado: new Date().toISOString(),
@@ -7079,7 +7380,8 @@ async function repararCuenta() {
       if (nivelDe(rol) >= miNivel()) { toast('No puedes asignar un rol igual o superior al tuyo'); return; }
       perfil = { name, email, rol, label: NOMBRE_ROL[rol] || 'Profesor', initials };
     }
-    await window.fb.setDoc('usuarios', uid, perfil);
+    if (rol === 'alumno') await crearPerfilAlumno(uid, perfil);
+    else await window.fb.setDoc('usuarios', uid, perfil);
     if (rol === 'alumno') { state.alumnos.push(Object.assign({ username: uid }, perfil)); renderAlumnos(); }
     else { state.equipo.push(Object.assign({ username: uid }, perfil)); renderEquipo(); }
     closeModal('modal-reparar');
@@ -7116,6 +7418,9 @@ function renderConfig() {
   });
   renderBloques();
   cargarRegistroNacional();
+  const pc = document.getElementById('cfg-privados-card');
+  if (pc) pc.style.display = esDueno() ? '' : 'none';
+  pintarEstadoPrivados();
 }
 
 const INPUT_ESTILO = "width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;";
@@ -7727,9 +8032,8 @@ async function procesarImport(rows) {
       initials: nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
     };
     try {
-      await window.fb.setDoc('usuarios', uid, limpiarAlumno(nuevo));
+      await crearPerfilAlumno(uid, nuevo);
       await window.fb.confirmarUsuarioAuth();
-      _escrito['usuarios/' + uid] = JSON.stringify(limpiarAlumno(nuevo));
       state.alumnos.push(nuevo);
       ok++;
     } catch (e2) {
@@ -8157,31 +8461,60 @@ function renderMultas() {
   if (state.multas.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--gray);padding:32px;">Sin multas registradas. Se generan automáticamente al marcar tardanzas.</td></tr>'; return; }
   const ordenadas = [...state.multas].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
   tbody.innerHTML = ordenadas.map(m => {
-    const al = state.alumnos.find(a => a.username === m.username);
+    const al = todosLosAlumnos().find(a => a.username === m.username);
     const i = state.multas.indexOf(m);
     return `<tr>
-      <td><strong>${al ? al.name : '⚠ Alumno eliminado'}</strong>${al ? '' : '<br><span style="font-size:10px;color:var(--gray);font-family:\'DM Mono\',monospace;">' + m.username + '</span>'}</td>
+      <td><strong>${al ? al.name + (al.retirado ? ' <span class="badge badge-gray" style="font-size:10px;">Retirado</span>' : '') : '⚠ Alumno eliminado'}</strong>${al ? '' : '<br><span style="font-size:10px;color:var(--gray);font-family:\'DM Mono\',monospace;">' + m.username + '</span>'}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;">${formatDate(m.fecha)}</td>
       <td style="font-size:13px;">${m.motivo}${m.auto ? '' : ' <span class="badge badge-gray">manual</span>'}</td>
       <td style="font-family:'DM Mono',monospace;font-weight:700;">$${dinero(m.monto)}</td>
       <td><button class="btn ${m.pagada ? 'btn-ghost' : 'btn-sky'}" style="font-size:12px;padding:5px 12px;" onclick="toggleMulta(${i})">${m.pagada ? '✓ Pagada' : 'Marcar pagada'}</button></td>
-      <td><button class="btn btn-red" style="font-size:12px;padding:5px 12px;" onclick="deleteMulta(${i})">Eliminar</button></td>
+      <td><button class="btn btn-red" style="font-size:12px;padding:5px 12px;" onclick="deleteMulta(${i})">${m.auto ? 'Exonerar' : 'Eliminar'}</button></td>
     </tr>`;
   }).join('');
 }
 
 function limpiarMultasHuerfanas() {
-  const validos = new Set(state.alumnos.map(a => a.username));
-  const antes = state.multas.length;
-  state.multas = state.multas.filter(m => validos.has(m.username));
-  const quitadas = antes - state.multas.length;
-  guardarDoc('colecciones', 'multas', { items: state.multas });
+  // Ya no hay multas sueltas: salen de la asistencia y de los pagos de cada alumno.
+  reconstruirMultas();
   renderMultas();
-  toast(quitadas > 0 ? '✓ ' + quitadas + ' multa(s) huérfana(s) eliminadas' : 'No había multas huérfanas');
+  toast('Las multas se recalcularon desde la asistencia');
 }
 
-function toggleMulta(i) { if (!puedeEscribir()) return; state.multas[i].pagada = !state.multas[i].pagada; save(); renderMultas(); }
-function deleteMulta(i) { if (!puedeEscribir()) return; state.multas.splice(i, 1); save(); renderMultas(); }
+// Cambia las multas de un alumno, guarda y, si falla, vuelve atrás.
+async function cambiarMultas(u, fn, textoBit) {
+  if (!puedeEscribir()) return false;
+  const d = multasDoc(u, true);
+  const antes = JSON.stringify(d);
+  fn(d);
+  reconstruirMultas(); renderMultas();
+  let ok = false;
+  try { ok = await save(); } catch (e) { ok = false; }
+  if (!ok) {
+    state.pagos[u].multas = JSON.parse(antes);
+    reconstruirMultas(); renderMultas();
+    toast('⚠ No se guardó el cambio de la multa. Intenta de nuevo.');
+    return false;
+  }
+  if (textoBit) registrar('multas', textoBit, u);
+  return true;
+}
+function toggleMulta(i) {
+  const m = state.multas[i]; if (!m) return;
+  const sello = { n: quienSoy(), t: new Date().toISOString() };
+  cambiarMultas(m.username, function(d){ if (d.pagadas[m.id]) delete d.pagadas[m.id]; else d.pagadas[m.id] = sello; },
+    'Multa de ' + bitNombre(m.username) + ' ' + (m.pagada ? 'marcada pendiente' : 'pagada') + ' ($' + dinero(m.monto) + ')');
+}
+function deleteMulta(i) {
+  const m = state.multas[i]; if (!m) return;
+  const sello = { n: quienSoy(), t: new Date().toISOString() };
+  if (m.auto && !confirm('¿Exonerar esta multa por atraso de ' + bitNombre(m.username) + ' ($' + dinero(m.monto) + ')? La tardanza sigue registrada en la asistencia.')) return;
+  cambiarMultas(m.username, function(d){
+    if (m.auto) d.exoneradas[m.id] = sello;
+    else d.manuales = d.manuales.filter(function(x){ return x.id !== m.id; });
+    delete d.pagadas[m.id];
+  }, (m.auto ? 'Exoneró' : 'Eliminó') + ' la multa de ' + bitNombre(m.username) + ' ($' + dinero(m.monto) + ', ' + m.motivo + ')');
+}
 
 function abrirMultaManual() {
   const sel = document.getElementById('mu-alumno');
@@ -8195,10 +8528,15 @@ function addMulta() {
   const motivo = document.getElementById('mu-motivo').value.trim();
   const monto = parseFloat(document.getElementById('mu-monto').value);
   if (!u || !motivo || !monto) { toast('Completa todos los campos'); return; }
-  state.multas.push({ id: 'man_' + Date.now(), username: u, fecha: new Date().toISOString().split('T')[0], motivo, monto, pagada: false, auto: false });
-  save(); closeModal('modal-multa'); renderMultas();
-  document.getElementById('mu-motivo').value = ''; document.getElementById('mu-monto').value = '';
-  toast('✓ Multa registrada');
+  const nueva = { id: 'man_' + Date.now(), fecha: new Date().toISOString().split('T')[0], motivo: motivo, monto: monto,
+                  porNombre: quienSoy(), porT: new Date().toISOString() };
+  closeModal('modal-multa');
+  cambiarMultas(u, function(d){ d.manuales.push(nueva); },
+    'Nueva multa a ' + bitNombre(u) + ' ($' + dinero(monto) + ', ' + motivo + ')').then(function(ok){
+    if (!ok) return;
+    document.getElementById('mu-motivo').value = ''; document.getElementById('mu-monto').value = '';
+    toast('✓ Multa registrada');
+  });
 }
 
 // ─── EXPORTAR EXCEL ───
@@ -9356,18 +9694,30 @@ async function bvConfirmar() {
       version: BV_VERSION,
       fecha: new Date().toISOString(),
       plan: cuota === 0 ? 'mensual' : _bvPlan,
-      parentesco: _bvAutonomo ? 'El propio participante' : bvEl('bv-rep-parentesco').value,
       autonomo: _bvAutonomo,
+      dispositivo: String(navigator.userAgent || '').slice(0, 180),
+    },
+    // Quién firmó: dato personal del representante, va con los privados.
+    firma: {
+      parentesco: _bvAutonomo ? 'El propio participante' : bvEl('bv-rep-parentesco').value,
       firmante: debeFirmar,
       firmanteCedula: (_bvAutonomo ? bvEl('bv-cedula') : bvEl('bv-rep-cedula')).value.trim(),
-      dispositivo: String(navigator.userAgent || '').slice(0, 180),
     },
   };
 
   const btn = bvEl('bv-btn5');
   btn.disabled = true; btn.textContent = 'Confirmando...';
   try {
-    await window.fb.updateDoc('usuarios', state.user.username, campos);
+    // Primero los datos privados (solo se pueden escribir antes de activar),
+    // luego el perfil, que marca la activación como hecha.
+    const priv = partePrivada(campos), pub = Object.assign({}, campos);
+    CAMPOS_PRIVADOS.forEach(function(k){ delete pub[k]; });
+    try { await window.fb.updateDoc('privados', state.user.username, priv); }
+    catch (e1) {
+      if (String(e1 && e1.code).indexOf('not-found') === -1) throw e1;
+      await window.fb.setDoc('privados', state.user.username, priv);
+    }
+    await window.fb.updateDoc('usuarios', state.user.username, pub);
     Object.assign(a, campos);
     Object.assign(state.user, campos);
     bvEl('bv-final').innerHTML =
