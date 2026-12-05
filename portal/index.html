@@ -1751,11 +1751,11 @@ tbody tr:hover td { background: var(--off); }
         </div>
       </div>
 
-      <!-- Admisiones de la nueva generación (solo mientras dura la convocatoria) -->
-      <div class="adm" id="dash-admisiones" style="display:none"></div>
-
       <!-- Acciones rápidas -->
       <div class="qa-row" id="dash-acciones"></div>
+
+      <!-- Generación en curso: listas, asistencia, cobro del mes y pendientes de inscripción -->
+      <div class="adm" id="dash-admisiones" style="display:none"></div>
 
       <!-- Métricas -->
       <div class="al-metrics" id="dash-metrics"></div>
@@ -4885,19 +4885,10 @@ function admDiasHasta(iso) {
 function admMostrar() {
   return tienePermiso('postulaciones') && admDiasHasta(ADMISION.ocultarDesde) > 0;
 }
-async function cargarAdmisionesDash() {
-  if (!admMostrar() || _admCargando) return;
-  if (_admCargado) { pintarAdmisiones(); return; }
-  _admCargando = true;
-  try {
-    const r = await window.fb.getDocs('postulaciones');
-    postulacionesWeb = r.slice().sort((a, b) => textoPostulacion(b.fecha).localeCompare(textoPostulacion(a.fecha)));
-    _admCargado = true;
-    _leidoEn.pos = Date.now();   // la pagina de postulaciones reusa esta lectura
-  } catch (e) { console.error('Dashboard: no se pudieron leer las postulaciones', e); }
-  _admCargando = false;
-  pintarAdmisiones();
-}
+// Panel de la generación en curso. Sale todo de lo que el portal ya cargó
+// (alumnos, asistencia, pagos y multas): no hace ninguna lectura extra a
+// Firestore. Las postulaciones quedan a un clic, en su propia página.
+async function cargarAdmisionesDash() { pintarAdmisiones(); }
 function irPostulaciones(filtro) {
   posFiltroEstado = filtro || '';
   navigate('postulaciones');
@@ -4905,104 +4896,82 @@ function irPostulaciones(filtro) {
 function pintarAdmisiones() {
   const cont = document.getElementById('dash-admisiones');
   if (!cont) return;
-  if (!admMostrar()) { cont.style.display = 'none'; return; }
-  cont.style.display = '';
-  const P = postulacionesWeb;
-  const ahora = Date.now(), hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-  const manana0 = new Date(hoy0.getTime() + 86400000), pasado0 = new Date(hoy0.getTime() + 2 * 86400000);
-
-  // Cuenta regresiva
-  const hitos = ADMISION.hitos.map(h => {
-    const d = admDiasHasta(h.fecha);
-    const cuando = d < 0 ? 'Cerrado' : d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : 'En ' + d + ' días';
-    return '<div class="adm-hito' + (d < 0 ? ' pasado' : d <= 2 ? ' cerca' : '') + '"><span>' + escP(h.txt) + '</span><b>' + cuando + '</b><i>' +
-      new Date(h.fecha + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' }) + '</i></div>';
-  }).join('');
-
-  // Embudo
-  const n = {}; POS_ESTADOS.forEach(e => { n[e[0]] = 0; });
-  P.forEach(p => { n[posEstado(p)]++; });
-  const activos = P.length - n.no;
-  const max = Math.max(1, ...POS_ESTADOS.map(e => n[e[0]]));
-  const embudo = POS_ESTADOS.map(e =>
-    '<button type="button" class="adm-barra" onclick="irPostulaciones(\'' + e[0] + '\')"><span>' + escP(e[1]) + '</span>' +
-    '<i><em style="width:' + Math.max(3, Math.round(n[e[0]] * 100 / max)) + '%;background:' + (e[0] === 'matriculado' ? e[3] : e[2]) + '"></em></i><b>' + n[e[0]] + '</b></button>').join('');
-  const conv = P.length ? Math.round(n.matriculado * 100 / P.length) : 0;
-
-  // Lo que toca hoy
-  const sinContactar = P.filter(p => posEstado(p) === 'nueva').sort((a, b) => textoPostulacion(a.fecha).localeCompare(textoPostulacion(b.fecha)));
-  const entrevistas = P.filter(p => posEstado(p) === 'agendada' && posSeg(p).entrevista).map(p => ({ p: p, t: Date.parse(posSeg(p).entrevista) }))
-    .filter(x => !Number.isNaN(x.t) && x.t < pasado0.getTime()).sort((a, b) => a.t - b.t);
-  const yaListadas = new Set(entrevistas.map(x => x.p._id));
-  const vencidos = P.filter(p => { const pr = posProximo(p); return pr.tarde && posEstado(p) !== 'nueva' && !yaListadas.has(p._id); });
-  const fila = (p, extra, tarde) => {
-    const wa = posLinkWA(p, true);
-    return '<div class="adm-fila"><button type="button" class="pos-nombre" onclick="navigate(\'postulaciones\');abrirPostulacion(\'' + escP(p._id) + '\')">' + escP(p.nombre) + '</button>' +
-      '<span class="' + (tarde ? 'tarde' : '') + '">' + escP(extra) + '</span>' +
-      (wa ? '<a class="pos-wa-btn" href="' + escP(wa) + '" target="_blank" rel="noopener noreferrer">💬</a>' : '') + '</div>';
-  };
-  let tareas = '';
-  if (entrevistas.length) {
-    tareas += '<div class="adm-sub">🗓 Entrevistas hoy y mañana</div>' + entrevistas.slice(0, 6).map(x =>
-      fila(x.p, (x.t < manana0.getTime() ? (x.t < ahora ? 'Ya pasó · ' : 'Hoy · ') : 'Mañana · ') +
-        new Date(x.t).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }), x.t < ahora)).join('');
-  }
-  if (sinContactar.length) {
-    tareas += '<div class="adm-sub">📞 Sin contactar (' + sinContactar.length + ')</div>' + sinContactar.slice(0, 6).map(p => {
-      const d = posDias(p.fecha); return fila(p, d === null ? '' : d === 0 ? 'llegó hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días', d !== null && d >= 2);
-    }).join('') + (sinContactar.length > 6 ? '<button type="button" class="adm-mas" onclick="irPostulaciones(\'nueva\')">Ver las ' + sinContactar.length + ' →</button>' : '');
-  }
-  if (vencidos.length) {
-    tareas += '<div class="adm-sub">⏰ Seguimientos vencidos (' + vencidos.length + ')</div>' + vencidos.slice(0, 4).map(p => fila(p, posProximo(p).txt, true)).join('') +
-      (vencidos.length > 4 ? '<button type="button" class="adm-mas" onclick="irPostulaciones(\'_tarde\')">Ver todos →</button>' : '');
-  }
-  if (!tareas) tareas = '<div class="empty" style="padding:18px 0"><p>Todo al día ✓ No hay pendientes con postulantes.</p></div>';
-
-  // Llegadas de los últimos 14 días y de dónde vienen
-  const dias = []; for (let i = 13; i >= 0; i--) { const d = new Date(hoy0.getTime() - i * 86400000); dias.push({ d: d, n: 0 }); }
-  P.forEach(p => { const t = Date.parse(p.fecha); if (Number.isNaN(t)) return; const i = Math.floor((t - (hoy0.getTime() - 13 * 86400000)) / 86400000); if (i >= 0 && i < 14) dias[i].n++; });
-  const maxD = Math.max(1, ...dias.map(x => x.n));
-  const semana = dias.slice(7).reduce((s, x) => s + x.n, 0), semanaAnt = dias.slice(0, 7).reduce((s, x) => s + x.n, 0);
-  const barras = dias.map(x => '<i title="' + x.d.toLocaleDateString('es-EC', { day: 'numeric', month: 'short' }) + ': ' + x.n + '"><em style="height:' + Math.max(4, Math.round(x.n * 100 / maxD)) + '%"></em></i>').join('');
-  const fuente = p => {
-    const o = textoPostulacion(p.origen).toLowerCase();
-    if (posSeg(p).form) return 'Google Forms';
-    if (posRecomendado(p)) return 'Recomendado';
-    if (/uide/.test(o)) return 'UIDE';
-    if (/presidenciables/.test(o)) return 'Presidenciables';
-    if (/instagram|ig\b|origen=ig|fbclid|facebook/.test(o)) return 'Instagram / Facebook';
-    if (/padres/.test(o)) return 'Página de padres';
-    return 'Página web';
-  };
-  const fuentes = {}; P.forEach(p => { const f = fuente(p); fuentes[f] = (fuentes[f] || 0) + 1; });
-  const fuentesH = Object.keys(fuentes).sort((a, b) => fuentes[b] - fuentes[a]).map(k => '<span>' + escP(k) + ' <b>' + fuentes[k] + '</b></span>').join('');
-  const quito = P.filter(p => p.modalidad === 'Quito presencial').length, linea = P.filter(p => p.modalidad === 'En línea').length;
-  const ciudades = {}; P.forEach(p => { if (p.modalidad !== 'En línea') return; const c = posCiudad(p).trim(); if (!c) return; const k = c.charAt(0).toUpperCase() + c.slice(1).toLowerCase(); ciudades[k] = (ciudades[k] || 0) + 1; });
-  const ciudadesH = Object.keys(ciudades).sort((a, b) => ciudades[b] - ciudades[a]).slice(0, 8).map(k => '<span>' + escP(k) + ' <b>' + ciudades[k] + '</b></span>').join('');
-
-  // Preparación para la primera sesión (alumnos con cuenta en el portal)
   const A = state.alumnos.filter(a => !a.suspendido);
-  const activados = A.filter(a => !onboardingPendiente(Object.assign({ rol: 'alumno' }, a))).length;
-  const acuerdos = A.filter(a => a.acuerdoUrl && String(a.acuerdoUrl).trim()).length;
-  const matricula = tienePermiso('pagos') ? A.filter(a => { const pg = getPagos(a); return pg.mat || pg.unico || matriculaCent(a) === 0; }).length : null;
-  const prog = (lbl, v, t, filtro) => '<div class="adm-prog"' + (filtro ? ' onclick="navigate(\'alumnos\')" style="cursor:pointer"' : '') + '><div><span>' + lbl + '</span><b>' + v + ' / ' + t + '</b></div><i><em style="width:' + (t ? Math.round(v * 100 / t) : 0) + '%"></em></i></div>';
-  const prep = A.length
-    ? prog('Activaron su cuenta', activados, A.length, 1) + prog('Acuerdo firmado subido', acuerdos, A.length, 1) + (matricula === null ? '' : prog('Matrícula pagada', matricula, A.length, 0))
-    : '<p style="font-size:13px;color:var(--gray)">Aún no hay alumnos de la nueva generación con cuenta. Créalas desde Alumnos al admitir a cada postulante.</p>';
+  if (!A.length) { cont.style.display = 'none'; return; }
+  cont.style.display = '';
+  const hoy = new Date(), hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const ini = inicioClases('UIO');
+  const ini0 = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate());
+  const semana = hoy0 < ini0 ? 0 : Math.min(24, Math.floor((hoy0 - ini0) / (7 * 86400000)) + 1);
+  const dias = ['dom','lun','mar','mié','jue','vie','sáb'];
+  const corta = d => dias[d.getDay()] + ' ' + d.getDate() + ' ' + MES_LARGO[d.getMonth()].slice(0, 3);
 
+  // 1. Sesiones ya dadas sin lista guardada
+  const activos = tiposActivos(), sinLista = [];
+  for (let d = new Date(ini0); d < hoy0; d.setDate(d.getDate() + 1)) {
+    const t = DOW_SESION[d.getDay()];
+    if (t && activos[t] && !state.asistencia[t + '_' + fechaISO(d)]) sinLista.push({ t: t, d: new Date(d) });
+  }
+  sinLista.reverse();
+  const hoyT = tipoDelDia(hoy.getDay());
+  let listas = '';
+  if (hoyT) listas += '<div class="adm-fila"><button type="button" class="pos-nombre" onclick="pasarListaHoy()">Hoy · ' + escP(TIPO_CORTO[hoyT]) + '</button><span>' +
+    (state.asistencia[hoyT + '_' + fechaISO(hoy)] ? '✓ registrada' : 'por tomar') + '</span></div>';
+  listas += sinLista.slice(0, 5).map(x => '<div class="adm-fila"><button type="button" class="pos-nombre" onclick="navigate(\'asistencia\');abrirSesion(\'' + x.t + '\',\'' + fechaISO(x.d) + '\')">' +
+    escP(corta(x.d)) + ' · ' + escP(TIPO_CORTO[x.t]) + '</button><span class="tarde">sin registrar</span></div>').join('');
+  if (!listas) listas = '<div class="empty" style="padding:18px 0"><p>Todas las sesiones tienen lista ✓</p></div>';
+  const prox = proximaSesion(TIPOS_SESION.filter(t => activos[t]), new Date(hoy0.getTime() + 86400000));
+
+  // 2. Asistencia y puntualidad de la generación
+  let riesgo = 0, limite = 0, tard = 0;
+  A.forEach(a => { const st = getAlumnoStats(a.username); if (st.total > 0 && st.faltas > 2) riesgo++; else if (st.total > 0 && st.faltas === 2) limite++; tard += st.T; });
+  const pcts = A.map(a => getAlumnoStats(a.username).pct).filter(p => p !== null);
+  const prom = pcts.length ? Math.round(pcts.reduce((x, y) => x + y, 0) / pcts.length) : null;
+  const dato = (lbl, val, cls) => '<div class="adm-fila"><span style="flex:1;color:var(--text);font-size:13px;white-space:normal">' + lbl + '</span><b' + (cls ? ' style="color:var(--' + cls + ')"' : '') + '>' + val + '</b></div>';
+  const asis = dato('Asistencia promedio', prom === null ? '—' : prom + ' %') +
+    dato('Superaron el límite de faltas', riesgo, riesgo ? 'red' : '') +
+    dato('En el límite (2 faltas)', limite, limite ? 'yellow' : '') +
+    dato('Tardanzas registradas', tard);
+
+  // 3. Cobro del mes en curso (solo administración de pagos)
+  let cobro = '';
+  if (tienePermiso('pagos')) {
+    const mes = getMeses('UIO').find(m => m.y === hoy.getFullYear() && m.n === hoy.getMonth() + 1);
+    const mens = A.filter(a => a.plan !== 'unico');
+    let pag = 0, deben = 0, falta = 0, esperado = 0, cobrado = 0;
+    if (mes) mens.forEach(a => { const q = cuotaMesDe(a, mes.k); if (q <= 0) return; deben++; esperado += q; if (getPagos(a).m[mes.k]) { pag++; cobrado += q; } else falta += q; });
+    let multas = 0; A.forEach(a => { multas += multasResumen(a.username).pend; });
+    cobro = '<div class="card adm-card"><div class="card-head"><div class="card-title">Cobro · ' + escP(mes ? mes.label : 'este mes') + '</div>' +
+      '<button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="navigate(\'pagos\')">Pagos →</button></div>' +
+      (mes && deben ? '<div class="adm-prog"><div><span>Pagaron la cuota (vence el ' + escP(mes.vence) + ')</span><b>' + pag + ' / ' + deben + '</b></div><i><em style="width:' + Math.round(pag * 100 / deben) + '%"></em></i></div>' +
+        dato('Cobrado este mes', '$' + dinero(cobrado), 'green') + dato('Falta cobrar', '$' + dinero(falta), falta ? 'red' : '')
+        : '<p style="font-size:13px;color:var(--gray)">No hay cuotas mensuales este mes.</p>') +
+      dato('Multas por cobrar', '$' + dinero(multas), multas ? 'yellow' : '') + '</div>';
+  }
+
+  // 4. Arranque: cuentas, acuerdos y matrícula (se oculta cuando todo está completo)
+  const activ = A.filter(a => !onboardingPendiente(Object.assign({ rol: 'alumno' }, a))).length;
+  const acu = A.filter(a => a.acuerdoUrl && String(a.acuerdoUrl).trim()).length;
+  const mat = tienePermiso('pagos') ? A.filter(a => { const pg = getPagos(a); return pg.mat || pg.unico || matriculaCent(a) === 0; }).length : A.length;
+  const prog = (lbl, v, t) => '<div class="adm-prog" onclick="navigate(\'alumnos\')" style="cursor:pointer"><div><span>' + lbl + '</span><b>' + v + ' / ' + t + '</b></div><i><em style="width:' + (t ? Math.round(v * 100 / t) : 0) + '%"></em></i></div>';
+  const arranque = (activ < A.length || acu < A.length || mat < A.length)
+    ? '<div class="card adm-card"><div class="card-head"><div class="card-title">Pendientes de inscripción</div></div>' +
+      prog('Activaron su cuenta', activ, A.length) + prog('Acuerdo firmado subido', acu, A.length) +
+      (tienePermiso('pagos') ? prog('Matrícula pagada', mat, A.length) : '') + '</div>'
+    : '';
+
+  const cfg = getConfig();
   cont.innerHTML =
-    '<div class="adm-head"><div><div class="adm-eyebrow">Admisiones · ' + escP(ADMISION.generacion) + '</div><div class="adm-title">' + activos + ' postulantes en proceso</div></div>' +
-      '<button type="button" class="btn btn-navy" onclick="irPostulaciones(\'\')">Abrir postulaciones →</button></div>' +
-    '<div class="adm-hitos">' + hitos + '</div>' +
+    '<div class="adm-head"><div><div class="adm-eyebrow">' + escP(cfg.cicloNombre || ADMISION.generacion) + '</div>' +
+      '<div class="adm-title">' + (semana ? 'Semana ' + semana + ' de 24' : 'Empieza el ' + escP(corta(ini0))) + ' · ' + A.length + ' alumnos</div></div>' +
+      (tienePermiso('postulaciones') ? '<button type="button" class="btn btn-ghost" onclick="irPostulaciones(\'\')">Lista de espera →</button>' : '') + '</div>' +
     '<div class="adm-grid">' +
-      '<div class="card adm-card"><div class="card-head"><div class="card-title">Embudo</div><span class="badge badge-navy">' + conv + ' % a matrícula</span></div>' + embudo + '</div>' +
-      '<div class="card adm-card"><div class="card-head"><div class="card-title">Lo que toca hoy</div></div>' + tareas + '</div>' +
-      '<div class="card adm-card"><div class="card-head"><div class="card-title">Llegadas · 14 días</div><span class="badge badge-gray">' + semana + ' esta semana' + (semanaAnt ? ' · ' + semanaAnt + ' la anterior' : '') + '</span></div>' +
-        '<div class="adm-spark">' + barras + '</div>' +
-        '<div class="adm-split"><span>Quito presencial <b>' + quito + '</b></span><span>En línea <b>' + linea + '</b></span></div>' +
-        (ciudadesH ? '<div class="adm-sub" style="margin-top:12px">Ciudades en línea</div><div class="adm-fuentes">' + ciudadesH + '</div>' : '') +
-        '<div class="adm-sub" style="margin-top:12px">De dónde vienen</div><div class="adm-fuentes">' + (fuentesH || '<span>—</span>') + '</div></div>' +
-      '<div class="card adm-card"><div class="card-head"><div class="card-title">Listos para la primera sesión</div></div>' + prep + '</div>' +
+      '<div class="card adm-card"><div class="card-head"><div class="card-title">Listas de asistencia</div>' +
+        (prox ? '<span class="badge badge-gray">Próxima: ' + escP(corta(prox.fecha)) + '</span>' : '') + '</div>' + listas +
+        (sinLista.length > 5 ? '<button type="button" class="adm-mas" onclick="navigate(\'asistencia\')">Ver las ' + sinLista.length + ' →</button>' : '') + '</div>' +
+      '<div class="card adm-card"><div class="card-head"><div class="card-title">Asistencia y puntualidad</div>' +
+        '<button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="navigate(\'historial\')">Por alumno →</button></div>' + asis + '</div>' +
+      cobro + arranque +
     '</div>';
 }
 
