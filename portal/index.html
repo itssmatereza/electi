@@ -5237,7 +5237,7 @@ function loadAttendance() {
   document.getElementById('att-session-label').textContent = TIPO_NOMBRE[tipo] + ' · ' + formatDate(fecha);
   document.getElementById('att-session-sub').textContent =
     (TIPO_DIA[tipo] || '') +
-    ' · presente y tardanza cuentan como asistencia · la tardanza genera $2 por cada 10 minutos';
+    ' · presente y tardanza cuentan como asistencia · la tardanza genera $2 cada 10 min si avisó y $4 si no avisó';
   const grid = document.getElementById('attendance-grid');
   if (state.alumnos.length === 0) { grid.innerHTML = '<div class="empty"><p>No hay alumnos registrados aún.</p></div>'; return; }
   const sedeF = document.getElementById('att-sede').value;
@@ -5253,6 +5253,7 @@ function loadAttendance() {
     const cur = saved[al.username] || '';
     const esT = typeof cur === 'string' && cur.startsWith('T');
     const minutos = esT && cur.includes(':') ? cur.split(':')[1] : '10';
+    const avisoT = esT && leerTardanza(cur).aviso !== false;
     if (esVoluntario(al, tipo)) return `<div class="att-row">
       <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name} <span class="badge badge-navy" style="font-size:10px;">Invitado · voluntario</span></div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
       <div class="att-toggle">
@@ -5260,6 +5261,7 @@ function loadAttendance() {
         <button class="att-btn tardanza ${esT?'selected-t':''}" onclick="setAtt('${al.username}','T',this)">⏱ Tardanza</button>
         <input type="number" id="min-${al.username}" value="${minutos}" min="5" step="5" onchange="setMin('${al.username}',this.value)" title="Minutos de atraso"
           style="width:58px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;display:${esT?'inline-block':'none'};">
+        <label title="Si avisó antes del atraso: $2 cada 10 min. Sin aviso: $4." style="display:${esT?'inline-flex':'none'};align-items:center;gap:4px;font-size:12px;color:var(--gray);cursor:pointer;"><input type="checkbox" id="av-${al.username}" ${avisoT?'checked':''} onchange="setAviso('${al.username}',this.checked)">Avisó</label>
         <button class="att-btn" onclick="quitarInvitado('${al.username}')" title="Quitar de esta sesión (no vino)">Quitar</button>
       </div>
     </div>`;
@@ -5270,6 +5272,7 @@ function loadAttendance() {
         <button class="att-btn tardanza ${esT?'selected-t':''}" onclick="setAtt('${al.username}','T',this)">⏱ Tardanza</button>
         <input type="number" id="min-${al.username}" value="${minutos}" min="5" step="5" onchange="setMin('${al.username}',this.value)" title="Minutos de atraso"
           style="width:58px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;display:${esT?'inline-block':'none'};">
+        <label title="Si avisó antes del atraso: $2 cada 10 min. Sin aviso: $4." style="display:${esT?'inline-flex':'none'};align-items:center;gap:4px;font-size:12px;color:var(--gray);cursor:pointer;"><input type="checkbox" id="av-${al.username}" ${avisoT?'checked':''} onchange="setAviso('${al.username}',this.checked)">Avisó</label>
         <button class="att-btn fj ${cur==='FJ'?'selected-fj':''}" onclick="setAtt('${al.username}','FJ',this)">📋 F. Just.</button>
         <button class="att-btn ausente ${(cur==='FI'||cur==='A')?'selected-a':''}" onclick="setAtt('${al.username}','FI',this)">✗ F. Injust.</button>
         ${esAdmin() ? `<button class="att-btn na ${cur==='NA'?'selected-na':''}" onclick="setAtt('${al.username}','NA',this)" title="No asistió, pero no cuenta como falta ni afecta su asistencia. Solo para casos excepcionales.">N/A</button>`
@@ -5348,9 +5351,13 @@ function setAtt(username, status, btn) {
   if (status === 'T') {
     btn.classList.add('selected-t');
     if (minInp) minInp.style.display = 'inline-block';
-    state.attSession.data[username] = 'T:' + ((minInp && parseInt(minInp.value)) || 10);
+    const avChk = document.getElementById('av-' + username);
+    if (avChk) avChk.parentElement.style.display = 'inline-flex';
+    state.attSession.data[username] = valorTardanza((minInp && parseInt(minInp.value)) || 10, !!(avChk && avChk.checked));
   } else {
     if (minInp) minInp.style.display = 'none';
+    const avOff = document.getElementById('av-' + username);
+    if (avOff) avOff.parentElement.style.display = 'none';
     btn.classList.add({ P:'selected-p', FI:'selected-a', FJ:'selected-fj', NA:'selected-na' }[status]);
     state.attSession.data[username] = status;
   }
@@ -5360,7 +5367,7 @@ function setAtt(username, status, btn) {
 function setMin(username, val) {
   const v = state.attSession.data[username];
   if (typeof v === 'string' && v.startsWith('T'))
-    state.attSession.data[username] = 'T:' + (parseInt(val) || 10);
+    state.attSession.data[username] = valorTardanza(parseInt(val) || 10, leerTardanza(v).aviso !== false);
   pintarMarcador();
 }
 
@@ -5386,6 +5393,22 @@ async function saveAttendance() {
   else toast('⚠ La asistencia no se guardó. Revisa tu conexión y pulsa «Guardar asistencia» otra vez.');
 }
 
+// Tardanza guardada como 'T:<min>:a' (avisó antes: $2 cada 10 min) o
+// 'T:<min>:n' (no avisó: el doble, $4 cada 10 min). Las tardanzas viejas
+// 'T:<min>', de antes de esta regla, se quedan con la tarifa de $2.
+function leerTardanza(v) {
+  const p = String(v).split(':');
+  return { min: parseInt(p[1] || '10', 10) || 10, aviso: p[2] === 'a' ? true : p[2] === 'n' ? false : null };
+}
+function tarifaAtraso(aviso) { return aviso === false ? 4 : 2; }
+function valorTardanza(min, aviso) { return 'T:' + min + ':' + (aviso ? 'a' : 'n'); }
+function setAviso(username, on) {
+  const v = state.attSession.data[username];
+  if (typeof v === 'string' && v.startsWith('T'))
+    state.attSession.data[username] = valorTardanza(leerTardanza(v).min, on);
+  pintarMarcador();
+}
+
 function sincronizarMultas(sessKey) {
   if (!state.multas) state.multas = [];
   const sesion = state.asistencia[sessKey] || {};
@@ -5395,9 +5418,11 @@ function sincronizarMultas(sessKey) {
     const id = 'auto_' + sessKey + '_' + u;
     const idx = state.multas.findIndex(m => m.id === id);
     if (typeof v === 'string' && v.startsWith('T')) {
-      const min = parseInt((v.split(':')[1] || '10')) || 10;
-      const monto = Math.ceil(min / 10) * 2;
-      const rec = { id, username: u, fecha, motivo: 'Atraso ' + min + ' min — ' + nombreTipo(tipo).toLowerCase(), monto, pagada: idx >= 0 ? state.multas[idx].pagada : false, auto: true };
+      const t = leerTardanza(v);
+      const min = t.min;
+      const monto = Math.ceil(min / 10) * tarifaAtraso(t.aviso);
+      const nota = t.aviso === true ? ' (avisó)' : t.aviso === false ? ' (sin aviso)' : '';
+      const rec = { id, username: u, fecha, motivo: 'Atraso ' + min + ' min' + nota + ' — ' + nombreTipo(tipo).toLowerCase(), monto, pagada: idx >= 0 ? state.multas[idx].pagada : false, auto: true };
       if (idx >= 0) state.multas[idx] = rec; else state.multas.push(rec);
     } else if (idx >= 0) {
       state.multas.splice(idx, 1);
@@ -5454,8 +5479,9 @@ function estadoAtt(v) {
   // ninguna falta ni entra en el porcentaje de asistencia.
   if (v === 'NA') return { label: 'N/A (no cuenta)', badge: 'badge-gray' };
   if (typeof v === 'string' && v.startsWith('T')) {
-    const min = v.includes(':') ? v.split(':')[1] : '';
-    return { label: 'Tardanza' + (min ? ' (' + min + ' min)' : ''), badge: 'badge-yellow' };
+    const t = v.includes(':') ? leerTardanza(v) : null;
+    const extra = t ? ' (' + t.min + ' min' + (t.aviso === true ? ', avisó' : t.aviso === false ? ', sin aviso' : '') + ')' : '';
+    return { label: 'Tardanza' + extra, badge: 'badge-yellow' };
   }
   return { label: '—', badge: 'badge-gray' };
 }

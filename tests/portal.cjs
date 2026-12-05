@@ -94,11 +94,27 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       await page.evaluate(()=>saveAttendance());await page.waitForTimeout(300);
       const st=await page.evaluate(()=>getAlumnoStats('nac1'));
       assert.equal(st.VOL,1);assert.equal(st.T,0);assert.equal(st.faltas,0);assert.equal(st.total,0);
-      assert.equal(await page.evaluate(()=>state.multas.filter(m=>m.username==='nac1'&&m.auto).map(m=>m.monto).join()),'4');
+      assert.equal(await page.evaluate(()=>state.multas.filter(m=>m.username==='nac1'&&m.auto).map(m=>m.monto).join()),'8');
       // quitarlo borra la marca y su multa
       await page.evaluate(()=>{quitarInvitado('nac1');return saveAttendance();});await page.waitForTimeout(300);
       assert.equal(await page.evaluate(()=>state.multas.filter(m=>m.username==='nac1').length),0);
       assert.equal(await page.evaluate(()=>getAlumnoStats('nac1').VOL),0);
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('tardanza: $2 cada 10 min si avisó, el doble si no avisó; las viejas quedan en $2',async()=>{
+      const DB=datos();
+      const {page,errores}=await abrir(browser,DB);
+      const u=await page.evaluate(()=>state.alumnos.find(a=>alumnoEnSesion(a,'sabado')).username);
+      await page.evaluate(()=>{navigate('asistencia');abrirSesion('sabado','2026-12-05');});
+      await page.evaluate(u=>{const b=[...document.querySelectorAll('.att-btn.tardanza')].find(x=>x.getAttribute('onclick').includes("'"+u+"'"));setAtt(u,'T',b);setMin(u,20);},u);
+      assert.equal(await page.evaluate(u=>state.attSession.data[u],u),'T:20:n');
+      await page.evaluate(()=>saveAttendance());await page.waitForTimeout(300);
+      const m1=await page.evaluate(u=>state.multas.find(m=>m.username===u&&m.auto),u);
+      assert.equal(m1.monto,8);assert.match(m1.motivo,/sin aviso/);
+      await page.evaluate(u=>{setAviso(u,true);return saveAttendance();},u);await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(u=>state.multas.find(m=>m.username===u&&m.auto).monto,u),4);
+      assert.equal(await page.evaluate(()=>leerTardanza('T:25').aviso),null);
+      assert.equal(await page.evaluate(()=>tarifaAtraso(leerTardanza('T:25').aviso)),2);
       assert.deepEqual(errores,[]);await page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
