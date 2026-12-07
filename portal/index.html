@@ -1968,8 +1968,8 @@ tbody tr:hover td { background: var(--off); }
 
     <!-- POSTULACIONES WEB: seguimiento de cada postulación hasta la matrícula -->
     <div class="page" id="page-postulaciones">
-      <div class="page-title">Postulaciones web</div>
-      <div class="page-sub">Seguimiento de cada postulación, desde que llega hasta la matrícula</div>
+      <div class="page-title">Lista de espera</div>
+      <div class="page-sub">Quienes se anotan en la web para la próxima generación. Solo se leen las inscripciones nuevas desde tu última visita.</div>
       <div class="pos-embudo" id="pos-embudo"></div>
       <div class="card">
         <div class="card-head">
@@ -2781,6 +2781,14 @@ window.fb = {
       where(documentId(), '>=', desde),
       where(documentId(), '<=', hasta));
     const snap = await getDocs(q);
+    const out = [];
+    snap.forEach(d => out.push({ _id: d.id, ...neutralizarTexto(d.data()) }));
+    return out;
+  },
+  // Trae solo los documentos con un campo mayor a un valor (p. ej. las
+  // inscripciones con fecha posterior a la última vista).
+  getDocsDesde: async (col, campo, valor) => {
+    const snap = await getDocs(query(collection(db, col), where(campo, '>', valor)));
     const out = [];
     snap.forEach(d => out.push({ _id: d.id, ...neutralizarTexto(d.data()) }));
     return out;
@@ -4234,6 +4242,7 @@ async function vincularGoogle() {
 }
 
 async function doLogout() {
+  borrarPosCache();
   try { await window.fb.signOut(); } catch (e) {}
   state.user = null;
   document.getElementById('app').style.display = 'none';
@@ -4284,12 +4293,12 @@ const ADMIN_NAV = [
   { id: 'pagos', label: '$ Pagos y cuotas' },
   { id: 'multas', label: '⚖ Multas y fondo' },
   { id: 'alumnos', label: '👥 Alumnos' },
-  { id: 'postulaciones', label: '📋 Postulaciones web' },
   { id: 'materiales', label: '📚 Materiales' },
   { id: 'anuncios', label: '🔔 Anuncios' },
   { id: 'equipo', label: '👤 Equipo' },
   { id: 'registro', label: '🕘 Registro de cambios' },
   { id: 'config', label: '⚙ Configuración' },
+  { id: 'postulaciones', label: '📋 Lista de espera' },
 ];
 const PROFE_NAV = [
   { section: 'General' },
@@ -4342,7 +4351,7 @@ const BN_TITULOS = {
 const BN_SETS = {
   admin:    ['dashboard', 'asistencia', 'pagos', 'alumnos'],
   // El dueño no tenía barra inferior en el celular (solo «Más»)
-  dueno:    ['dashboard', 'postulaciones', 'pagos', 'alumnos'],
+  dueno:    ['dashboard', 'asistencia', 'pagos', 'alumnos'],
   profesor: ['dashboard', 'asistencia', 'historial', 'materiales'],
   alumno:   ['alumno-home', 'alumno-materiales', 'alumno-anuncios', 'mensaje'],
 };
@@ -4592,25 +4601,52 @@ function filtrarPostulaciones() {
 const _leidoEn = {};
 function fresco(k) { return _leidoEn[k] && (Date.now() - _leidoEn[k] < 5 * 60 * 1000); }
 
-async function cargarPostulaciones() {
+// La lista se guarda en este navegador. Al abrir la página solo se leen de
+// Firestore las inscripciones con fecha posterior a la última que ya tienes
+// (si no hay nuevas, cuesta 1 lectura). «Recargar todo» lee la lista completa.
+function clavePosCache() { return 'electi_pos_' + ((state.user && state.user.username) || ''); }
+function leerPosCache() {
+  try { const c = JSON.parse(localStorage.getItem(clavePosCache()) || 'null'); return c && Array.isArray(c.lista) ? c : null; } catch (e) { return null; }
+}
+function guardarPosCache() {
+  try {
+    const ultima = postulacionesWeb.reduce(function(m, p){ const f = String(p.fecha || ''); return f > m ? f : m; }, '');
+    localStorage.setItem(clavePosCache(), JSON.stringify({ lista: postulacionesWeb, ultima: ultima, t: Date.now() }));
+  } catch (e) {}
+}
+function borrarPosCache() {
+  try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf('electi_pos_') === 0) localStorage.removeItem(k); }); } catch (e) {}
+}
+async function cargarPostulaciones(completo) {
   if (!tienePermiso('postulaciones')) { toast('No tienes acceso a las postulaciones'); return; }
   const estado = document.getElementById('postulaciones-estado');
   if (!estado) return;
   const version = ++postulacionesSolicitud;
-  estado.textContent = 'Cargando postulaciones…';
+  estado.textContent = 'Cargando lista de espera…';
   try {
-    const resultados = await window.fb.getDocs('postulaciones');
+    const cache = completo === true ? null : leerPosCache();
+    let resultados;
+    if (cache && cache.ultima) {
+      const nuevos = await window.fb.getDocsDesde('postulaciones', 'fecha', cache.ultima);
+      const porId = {};
+      cache.lista.concat(nuevos).forEach(function(p){ porId[p._id] = p; });
+      resultados = Object.keys(porId).map(function(k){ return porId[k]; });
+    } else {
+      resultados = await window.fb.getDocs('postulaciones');
+    }
     if (version !== postulacionesSolicitud || !tienePermiso('postulaciones')) return;
     postulacionesWeb = resultados.slice().sort((a, b) => textoPostulacion(b.fecha).localeCompare(textoPostulacion(a.fecha)));
+    guardarPosCache();
     _leidoEn.pos = Date.now();
     _admCargado = true;
     const existentes = new Set(postulacionesWeb.map(p => p._id));
     Array.from(posSel).forEach(id => { if (!existentes.has(id)) posSel.delete(id); });
     pintarEmbudo(); filtrarPostulaciones();
     document.getElementById('pos-btn-importar').style.display = posPuedeEditar() ? '' : 'none';
-    estado.textContent = posPuedeEditar()
-      ? 'Cambia el estado desde la tabla o abre la ficha para agendar la entrevista y dejar notas.'
-      : 'Consulta de solo lectura.';
+    estado.innerHTML = (posPuedeEditar()
+      ? 'Cambia el estado desde la tabla o abre la ficha para dejar notas.'
+      : 'Consulta de solo lectura.') +
+      ' <button type="button" class="adm-mas" style="display:inline;padding:0;margin-left:6px" onclick="cargarPostulaciones(true)">↻ Recargar todo</button>';
   } catch (e) {
     if (version !== postulacionesSolicitud) return;
     console.error('Error consultando postulaciones', e);
@@ -4637,6 +4673,7 @@ async function guardarSegPos(id, cambios) {
   try {
     await window.fb.updateDoc('postulaciones', id, { seg: seg });
     p.seg = seg;
+    guardarPosCache();
     pintarEmbudo(); filtrarPostulaciones();
     return true;
   } catch (e) {
@@ -4841,7 +4878,7 @@ async function borrarSeleccionPos() {
   let ok = 0;
   for (let i = 0; i < ids.length; i++) {
     b.textContent = 'Eliminando ' + (i + 1) + ' de ' + ids.length + '…';
-    try { await window.fb.delDoc('postulaciones', ids[i]); posSel.delete(ids[i]); ok++; postulacionesWeb = postulacionesWeb.filter(x => x._id !== ids[i]); }
+    try { await window.fb.delDoc('postulaciones', ids[i]); posSel.delete(ids[i]); ok++; postulacionesWeb = postulacionesWeb.filter(x => x._id !== ids[i]); guardarPosCache(); }
     catch (e) { console.error('No se pudo eliminar ' + ids[i], e); }
   }
   b.disabled = false;
@@ -4855,7 +4892,7 @@ async function borrarPostulacion() {
   if (posBorrarPend !== id) { posBorrarPend = id; b.textContent = '¿Seguro? Toca otra vez'; return; }
   try {
     await window.fb.delDoc('postulaciones', id);
-    postulacionesWeb = postulacionesWeb.filter(x => x._id !== id); posSel.delete(id);
+    postulacionesWeb = postulacionesWeb.filter(x => x._id !== id); posSel.delete(id); guardarPosCache();
     closeModal('modal-postulacion'); pintarEmbudo(); filtrarPostulaciones(); toast('Postulación eliminada');
   } catch (e) {
     console.error(e); toast('⚠ No se pudo eliminar.');
@@ -5055,7 +5092,7 @@ async function ejecutarImportPos() {
   }
   closeModal('modal-importar-pos');
   toast(ok + ' importadas' + (fallos ? ' · ' + fallos + ' con error (revisa la consola o las reglas)' : ''));
-  cargarPostulaciones();
+  cargarPostulaciones(true);
 }
 // Datos del formulario anterior dentro de la ficha
 function posFormHTML(p) {

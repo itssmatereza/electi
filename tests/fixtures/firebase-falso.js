@@ -23,7 +23,7 @@ export function documentId(){return '__id';} export function where(f,op,v){retur
 export function query(col,...w){return {c:col.c,w};}
 function docsOf(c){return Object.entries(DB[c]||{});}
 export async function getDocs(q){await sleep(LAT);let d=docsOf(q.c);
-  if(q.w){q.w.forEach(w=>{d=d.filter(([id])=>w.op==='>='?id>=w.v:id<=w.v)})}
+  if(q.w){q.w.forEach(w=>{d=d.filter(([id,v])=>{const x=w.f==='__id'?id:(v||{})[w.f];return w.op==='>='?x>=w.v:w.op==='>'?x>w.v:x<=w.v;})})}
   window.__fbStats.reads+=Math.max(1,d.length);window.__fbStats.calls.push('getDocs '+q.c+' '+d.length);
   return {forEach(f){d.forEach(([id,v])=>f({id,data:()=>JSON.parse(JSON.stringify(v))}))}};}
 export async function getDoc(r){await sleep(LAT);window.__fbStats.reads++;window.__fbStats.calls.push('getDoc '+r.c+'/'+r.id);

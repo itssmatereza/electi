@@ -192,6 +192,19 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(db.usuarios.al3.retirado,undefined);assert.equal(db.usuarios.al3.suspendido,false);
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('lista de espera: la segunda visita solo lee las inscripciones nuevas',async()=>{
+      const DB=datos();
+      DB.postulaciones={web_a:{nombre:'Ana',whatsapp:'0999999999',quien:'Estudiante',curso:'1.º de bachillerato',modalidad:'Quito presencial',fecha:'2026-12-01T10:00:00.000Z',origen:'web',ciudad:'Quito'},
+                        web_b:{nombre:'Beto',whatsapp:'0988888888',quien:'Estudiante',curso:'1.º de bachillerato',modalidad:'En línea',fecha:'2026-12-02T10:00:00.000Z',origen:'web',ciudad:'Loja'}};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>cargarPostulaciones());await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(()=>postulacionesWeb.length),2);
+      await page.evaluate(()=>{__FAKE_DB.postulaciones.web_c={nombre:'Caro',whatsapp:'0977777777',quien:'Estudiante',curso:'1.º de bachillerato',modalidad:'En línea',fecha:'2026-12-07T10:00:00.000Z',origen:'web',ciudad:'Ambato'};__fbStats.reads=0;});
+      await page.evaluate(()=>cargarPostulaciones());await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(()=>postulacionesWeb.length),3);
+      assert.equal(await page.evaluate(()=>__fbStats.reads),1,'solo la nueva');
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});
