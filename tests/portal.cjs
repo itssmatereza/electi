@@ -203,6 +203,11 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       await page.evaluate(()=>cargarPostulaciones());await page.waitForTimeout(200);
       assert.equal(await page.evaluate(()=>postulacionesWeb.length),3);
       assert.equal(await page.evaluate(()=>__fbStats.reads),1,'solo la nueva');
+      // la de antes del cierre (23 nov) no es lista de espera
+      await page.evaluate(()=>{postulacionesWeb.push({_id:'web_v',nombre:'Vieja',fecha:'2026-11-20T10:00:00.000Z'});filtrarPostulaciones();});
+      assert.equal(await page.evaluate(()=>posVisiblesSegunLista().length),3);
+      await page.evaluate(()=>alternarAnteriores());
+      assert.equal(await page.evaluate(()=>posVisiblesSegunLista().map(p=>p.nombre).join()),'Vieja');
       assert.deepEqual(errores,[]);await page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{

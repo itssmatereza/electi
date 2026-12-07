@@ -1979,6 +1979,7 @@ tbody tr:hover td { background: var(--off); }
             <select id="pos-f-modalidad" class="pos-sel" onchange="filtrarPostulaciones()" aria-label="Filtrar por modalidad">
               <option value="">Todas las modalidades</option><option>Quito presencial</option><option value="En línea">En línea (ELECTI Nacional)</option>
             </select>
+            <button type="button" class="btn btn-ghost" id="pos-btn-anteriores" style="display:none" onclick="alternarAnteriores()">Ver postulaciones anteriores</button>
             <button type="button" class="btn btn-ghost" onclick="cargarPostulaciones()">↻ Actualizar</button>
             <button type="button" class="btn btn-ghost" onclick="exportarPostulaciones()">⬇ Excel</button>
             <button type="button" class="btn btn-ghost" id="pos-btn-importar" style="display:none" onclick="abrirImportarPos()">⬆ Importar Forms</button>
@@ -4527,8 +4528,9 @@ function pintarEmbudo() {
   if (!cont) return;
   const n = {}; POS_ESTADOS.forEach(e => { n[e[0]] = 0; });
   let atrasadas = 0;
-  postulacionesWeb.forEach(p => { n[posEstado(p)]++; if (posProximo(p).tarde) atrasadas++; });
-  const total = postulacionesWeb.length;
+  const lista = posVisiblesSegunLista();
+  lista.forEach(p => { n[posEstado(p)]++; if (posProximo(p).tarde) atrasadas++; });
+  const total = lista.length;
   let h = '<button type="button" class="pos-et' + (posFiltroEstado === '' ? ' on' : '') + '" onclick="filtrarEstadoPos(\'\')"><b>' + total + '</b><span>Todas</span></button>';
   POS_ESTADOS.forEach(e => {
     h += '<button type="button" class="pos-et' + (posFiltroEstado === e[0] ? ' on' : '') + '" onclick="filtrarEstadoPos(\'' + e[0] + '\')">' +
@@ -4546,13 +4548,47 @@ function filtrarEstadoPos(e) {
   pintarEmbudo(); filtrarPostulaciones();
 }
 
+// La lista de espera son las inscripciones posteriores al cierre de
+// postulaciones de la 6.ª generación (23 de noviembre de 2026). Las
+// anteriores siguen guardadas y se ven con «Ver postulaciones anteriores».
+let posVerAnteriores = false;
+function tiempoPos(p) {
+  const t = textoPostulacion(p.fecha);
+  const iso = Date.parse(t);
+  if (!isNaN(iso)) return iso;
+  const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0;
+}
+function esListaEspera(p) {
+  const corte = Date.parse((state.config && state.config.listaEsperaDesde) || '2026-11-24T05:00:00Z');
+  return tiempoPos(p) >= corte;
+}
+function posVisiblesSegunLista() {
+  return postulacionesWeb.filter(function(p){ return posVerAnteriores ? !esListaEspera(p) : esListaEspera(p); });
+}
+function alternarAnteriores() {
+  posVerAnteriores = !posVerAnteriores;
+  pintarEmbudo(); filtrarPostulaciones(); pintarBotonAnteriores();
+}
+function pintarBotonAnteriores() {
+  const b = document.getElementById('pos-btn-anteriores');
+  if (!b) return;
+  const n = postulacionesWeb.filter(function(p){ return !esListaEspera(p); }).length;
+  b.style.display = n ? '' : 'none';
+  b.textContent = posVerAnteriores ? '← Volver a la lista de espera' : 'Ver postulaciones anteriores (' + n + ')';
+  const t = document.querySelector('#page-postulaciones .page-title');
+  if (t) t.textContent = posVerAnteriores ? 'Postulaciones anteriores · 6.ª generación' : 'Lista de espera';
+}
+
 function filtrarPostulaciones() {
   if (!tienePermiso('postulaciones')) return;
   const tbody = document.getElementById('postulaciones-table');
   if (!tbody) return;
   const q = (document.getElementById('postulaciones-buscar').value || '').trim().toLocaleLowerCase('es');
   const mod = document.getElementById('pos-f-modalidad').value;
-  const filas = postulacionesWeb.filter(p => {
+  const base = posVisiblesSegunLista();
+  pintarBotonAnteriores();
+  const filas = base.filter(p => {
     if (posFiltroEstado === '_tarde' ? !posProximo(p).tarde : (posFiltroEstado && posEstado(p) !== posFiltroEstado)) return false;
     if (mod && p.modalidad !== mod) return false;
     if (!q) return true;
@@ -4562,11 +4598,11 @@ function filtrarPostulaciones() {
       .some(v => textoPostulacion(v).toLocaleLowerCase('es').includes(q));
   });
   document.getElementById('postulaciones-count').textContent =
-    '(' + filas.length + (filas.length !== postulacionesWeb.length ? ' de ' + postulacionesWeb.length : '') + ')';
+    '(' + filas.length + (filas.length !== base.length ? ' de ' + base.length : '') + ')';
   if (!filas.length) {
     posVisibles = []; pintarCabeceraPos(posPuedeEditar());
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:28px">' +
-      (postulacionesWeb.length ? 'Ninguna postulación coincide con el filtro.' : 'Aún no hay postulaciones.') + '</td></tr>';
+      (base.length ? 'Nadie coincide con el filtro.' : (posVerAnteriores ? 'No hay postulaciones anteriores.' : 'Todavía nadie se anotó en la lista de espera.')) + '</td></tr>';
     return;
   }
   const editar = posPuedeEditar();
@@ -4610,7 +4646,7 @@ function leerPosCache() {
 }
 function guardarPosCache() {
   try {
-    const ultima = postulacionesWeb.reduce(function(m, p){ const f = String(p.fecha || ''); return f > m ? f : m; }, '');
+    const ultima = postulacionesWeb.reduce(function(m, p){ const f = String(p.fecha || ''); return (/^\d{4}-\d{2}-\d{2}T/.test(f) && f > m) ? f : m; }, '');
     localStorage.setItem(clavePosCache(), JSON.stringify({ lista: postulacionesWeb, ultima: ultima, t: Date.now() }));
   } catch (e) {}
 }
