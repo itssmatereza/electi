@@ -205,6 +205,30 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await page.evaluate(()=>__fbStats.reads),1,'solo la nueva');
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('enlace de la sesión: el profesor lo publica y el alumno ve un botón, no el enlace',async()=>{
+      const DB=datos();DB.usuarios.dueno1={rol:'profesor',name:'Profe',claveCambiada:true};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>navigate('asistencia'));
+      await page.evaluate(()=>{document.getElementById('enlace-url').value='https://zoom.us/j/123456789?pwd=abc';document.getElementById('enlace-fecha').value=fechaISO(new Date());return publicarEnlaceClase();});
+      await page.waitForTimeout(200);
+      const db=await page.evaluate(()=>__FAKE_DB.colecciones.enlaceClase);
+      assert.equal(db.url,'https://zoom.us/j/123456789?pwd=abc');
+      await page.evaluate(()=>{document.getElementById('enlace-url').value='https://malicioso.com/x';return publicarEnlaceClase();});
+      assert.match(await toast(page),/Zoom, Google Meet o Teams/);
+      await page.close();
+      const DB2=datos();DB2.usuarios.dueno1={rol:'alumno',name:'Ana',sede:'UIO',onboarding:{hecho:true},claveCambiada:true,email:'mate@x.com'};
+      DB2.colecciones.enlaceClase=db;
+      const p2=await browser.newPage();const err2=[];p2.on('pageerror',e=>err2.push(e.message));
+      await p2.addInitScript(`window.__FAKE_DB=${JSON.stringify(DB2)};`);
+      await p2.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',body:FAKE,headers:{'access-control-allow-origin':'*'}}));
+      await p2.route(/cdnjs|fonts\./,r=>r.fulfill({body:''}));
+      await p2.goto('file://'+path.join(root,'portal','index.html'));
+      await p2.waitForFunction(()=>typeof state!=='undefined'&&state.user&&state.enlaceClase,null,{timeout:15000});
+      await p2.evaluate(()=>renderAlumnoHome());
+      const html=await p2.evaluate(()=>document.getElementById('al-enlace-clase').innerHTML);
+      assert.match(html,/Entrar a la sesión/);assert.ok(!html.includes('zoom.us'),'el enlace no aparece en la página');
+      assert.deepEqual(errores,[]);assert.deepEqual(err2,[]);await p2.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

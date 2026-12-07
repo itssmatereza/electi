@@ -1793,6 +1793,18 @@ tbody tr:hover td { background: var(--off); }
       <div class="page-title">Asistencia</div>
       <div class="page-sub">Toca una sesión del calendario para pasar lista o revisar lo registrado</div>
 
+      <div class="card" id="enlace-card">
+        <div class="card-head"><div class="card-title">🎥 Enlace de la sesión virtual</div></div>
+        <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:12px;">Pega aquí el enlace de Zoom o Meet de la clase. Los alumnos lo ven como un botón en su inicio, solo el día de la sesión y solo si su cuenta está activa. No lo compartas por WhatsApp.</p>
+        <div id="enlace-actual" style="font-size:13px;margin-bottom:12px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <div class="field" style="flex:1 1 280px;margin:0;"><label for="enlace-url">Enlace</label><input type="url" id="enlace-url" placeholder="https://zoom.us/j/..." autocomplete="off"></div>
+          <div class="field" style="flex:0 0 160px;margin:0;"><label for="enlace-fecha">Día de la sesión</label><input type="date" id="enlace-fecha"></div>
+          <button class="btn btn-navy" onclick="publicarEnlaceClase()">Publicar</button>
+          <button class="btn btn-ghost" id="enlace-quitar" style="display:none" onclick="quitarEnlaceClase()">Quitar</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="cal-head">
           <div>
@@ -2263,6 +2275,9 @@ tbody tr:hover td { background: var(--off); }
           </div>
         </div>
       </div>
+
+      <!-- Sesión virtual: botón, nunca el enlace a la vista -->
+      <div id="al-enlace-clase" style="display:none"></div>
 
       <!-- Pendientes: lo que el alumno tiene que hacer, con su botón -->
       <div id="al-pendientes"></div>
@@ -3214,6 +3229,70 @@ function pintarEstadoPrivados() {
     : '<p style="font-size:13px;color:var(--green);font-weight:600;">✓ Ningún perfil tiene datos privados.</p>';
 }
 
+// ─── ENLACE DE LA SESIÓN VIRTUAL ───
+// colecciones/enlaceClase = { url, fecha:'YYYY-MM-DD', por, t }
+// El alumno ve un botón (el enlace no se escribe en la página) solo el día
+// de la sesión. Las reglas no dejan leerlo a cuentas suspendidas o retiradas.
+const ENLACE_OK = /^https:\/\/([a-z0-9-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)\/[^\s<>"']{1,400}$/i;
+function enlaceDeHoy() {
+  const e = state.enlaceClase;
+  return e && e.url && e.fecha === fechaISO(new Date()) ? e : null;
+}
+function entrarSesionVirtual() {
+  const e = enlaceDeHoy();
+  if (!e) { toast('La sesión de hoy todavía no tiene enlace'); return; }
+  const w = window.open(e.url, '_blank', 'noopener,noreferrer');
+  if (!w) location.href = e.url;
+}
+function pintarEnlaceClase() {
+  // Alumno
+  const box = document.getElementById('al-enlace-clase');
+  if (box && state.user && state.user.role === 'alumno') {
+    const e = enlaceDeHoy();
+    box.style.display = e ? '' : 'none';
+    box.innerHTML = e ? '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-left:none;">' +
+      '<div><div class="card-title">🎥 Sesión virtual de hoy</div><div style="font-size:13px;color:var(--gray);margin-top:4px;">Entra con tu nombre completo para que te admitan.</div></div>' +
+      '<button type="button" class="btn btn-navy" style="padding:12px 22px;font-size:14px;" onclick="entrarSesionVirtual()">Entrar a la sesión</button></div>' : '';
+  }
+  // Equipo
+  const act = document.getElementById('enlace-actual');
+  if (!act) return;
+  const card = document.getElementById('enlace-card');
+  if (card) card.style.display = (state.user && state.user.role !== 'alumno') ? '' : 'none';
+  const e = state.enlaceClase;
+  const fIn = document.getElementById('enlace-fecha');
+  if (fIn && !fIn.value) { const hoyT = tipoDelDia(new Date().getDay()); const pr = proximaSesion(['martes'], new Date()); fIn.value = hoyT === 'martes' ? fechaISO(new Date()) : (pr ? fechaISO(pr.fecha) : fechaISO(new Date())); }
+  document.getElementById('enlace-quitar').style.display = e ? '' : 'none';
+  act.innerHTML = e
+    ? 'Publicado para el <b>' + escP(formatDate(e.fecha)) + '</b>' + (e.por ? ' por ' + escP(e.por) : '') +
+      (e.fecha === fechaISO(new Date()) ? ' · <span style="color:var(--green);font-weight:600;">los alumnos lo ven ahora</span>' : e.fecha < fechaISO(new Date()) ? ' · <span style="color:var(--gray);">ya pasó</span>' : '')
+    : '<span style="color:var(--gray);">No hay enlace publicado.</span>';
+}
+async function publicarEnlaceClase() {
+  const url = (document.getElementById('enlace-url').value || '').trim();
+  const fecha = document.getElementById('enlace-fecha').value;
+  if (!ENLACE_OK.test(url)) { toast('Pega un enlace de Zoom, Google Meet o Teams que empiece con https://'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { toast('Elige el día de la sesión'); return; }
+  const d = { url: url, fecha: fecha, por: quienSoy(), t: new Date().toISOString() };
+  try {
+    await window.fb.setDoc('colecciones', 'enlaceClase', d);
+    state.enlaceClase = d;
+    document.getElementById('enlace-url').value = '';
+    registrar('asistencia', 'Publicó el enlace de la sesión virtual del ' + formatDate(fecha));
+    toast('✓ Enlace publicado. Los alumnos verán el botón ese día.');
+  } catch (e) { console.error(e); toast('⚠ No se pudo publicar el enlace.'); }
+  pintarEnlaceClase();
+}
+async function quitarEnlaceClase() {
+  try {
+    await window.fb.delDoc('colecciones', 'enlaceClase');
+    state.enlaceClase = null;
+    registrar('asistencia', 'Quitó el enlace de la sesión virtual');
+    toast('Enlace quitado');
+  } catch (e) { console.error(e); toast('⚠ No se pudo quitar.'); }
+  pintarEnlaceClase();
+}
+
 // ─── QUIÉN Y CUÁNDO ───
 // Cada registro guarda quién lo hizo, para que los Excel lo muestren en su
 // propia columna: la asistencia, quién la tomó; cada cuota, quién la marcó
@@ -3782,6 +3861,7 @@ async function cargarDatosAlumno(uid, previa) {
   });
   state.asistenciaMeta = {};
   state.anuncios   = (anunciosD && anunciosD.items) || [];
+  p.enlace.then(valorPrecargado).then(function(d){ state.enlaceClase = d && d.url ? d : null; pintarEnlaceClase(); });
   state.materiales = (materialesD && materialesD.items) || [];
   state.config     = cfg || {};
   reconstruirMultas();
@@ -3858,6 +3938,7 @@ async function cargarDatos(rol, previa) {
   });
   _multasViejas    = (esAdministrador && multasD) ? (multasD.items || []) : null;
   state.anuncios   = (anunciosD && anunciosD.items) || [];
+  p.enlace.then(valorPrecargado).then(function(d){ state.enlaceClase = d && d.url ? d : null; pintarEnlaceClase(); });
   state.materiales = (materialesD && materialesD.items) || [];
   state.config     = cfg || {};
   reconstruirMultas();
@@ -4127,6 +4208,8 @@ function precargaComun() {
     anuncios:   capturar('anuncios',   window.fb.getDoc('colecciones', 'anuncios')),
     materiales: capturar('materiales', window.fb.getDoc('colecciones', 'materiales')),
     config:     capturar('config',     window.fb.getDoc('config', 'general')),
+    // Enlace de la sesión virtual: solo lo leen cuentas activas (reglas).
+    enlace:     capturar('enlace',     window.fb.getDoc('colecciones', 'enlaceClase')),
   };
 }
 
@@ -4425,7 +4508,7 @@ function navigate(page) {
   if (page === 'alumno-home') renderAlumnoHome();
   if (page === 'alumno-materiales') renderMateriales('alumno');
   if (page === 'alumno-anuncios') { renderAnunciosAlumno(); anunciosVistos(); }
-  if (page === 'asistencia') {
+  if (page === 'asistencia') { pintarEnlaceClase();
     const barra = document.getElementById('att-barra');
     if (barra && !(state.attSession && state.attSession.key)) barra.classList.remove('on');
     renderCalendario();
@@ -6496,6 +6579,7 @@ function vencidoDe(al) {
 function renderAlumnoHome() {
   const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
   construirBloques();
+  pintarEnlaceClase();
 
   const { P, T, FJ, FI, total, faltas, pct } = getAlumnoStats(state.user.username);
   const r = resumenPago(me);
