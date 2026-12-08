@@ -255,6 +255,19 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(r.abierta,false);assert.match(await toast(page),/Contraseña actualizada/);
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('admin ve el botón de la sesión de hoy en su dashboard, sin el enlace a la vista',async()=>{
+      const DB=datos();DB.usuarios.dueno1={rol:'admin',name:'Admin',claveCambiada:true};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{state.enlaceClase={url:'https://zoom.us/j/999',fecha:fechaISO(new Date()),por:'Profe'};navigate('dashboard');});
+      const html=await page.evaluate(()=>document.getElementById('dash-enlace-clase').innerHTML);
+      assert.match(html,/Entrar a la sesión/);assert.ok(!html.includes('zoom.us'));
+      assert.ok(await page.evaluate(()=>document.getElementById('dash-enlace-clase').style.display!=='none'));
+      await page.evaluate(()=>{navigate('asistencia');});
+      assert.match(await page.evaluate(()=>document.getElementById('enlace-actual').innerHTML),/abrirEnlaceEquipo/);
+      await page.evaluate(()=>{state.enlaceClase=null;navigate('dashboard');});
+      assert.equal(await page.evaluate(()=>document.getElementById('dash-enlace-clase').style.display),'none');
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

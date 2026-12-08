@@ -1752,6 +1752,9 @@ tbody tr:hover td { background: var(--off); }
         </div>
       </div>
 
+      <!-- Sesión virtual de hoy: el mismo botón que ven los alumnos -->
+      <div id="dash-enlace-clase" style="display:none"></div>
+
       <!-- Acciones rápidas -->
       <div class="qa-row" id="dash-acciones"></div>
 
@@ -3245,14 +3248,23 @@ function entrarSesionVirtual() {
   const w = window.open(e.url, '_blank', 'noopener,noreferrer');
   if (!w) location.href = e.url;
 }
+// El equipo puede abrir el enlace publicado aunque no sea hoy (para probarlo).
+function abrirEnlaceEquipo() {
+  const e = state.enlaceClase;
+  if (!e || !e.url || !state.user || state.user.role === 'alumno') return;
+  const w = window.open(e.url, '_blank', 'noopener,noreferrer');
+  if (!w) location.href = e.url;
+}
 function pintarEnlaceClase() {
-  // Alumno
-  const box = document.getElementById('al-enlace-clase');
-  if (box && state.user && state.user.role === 'alumno') {
+  // Alumno en su inicio; equipo en el dashboard. Mismo botón, nunca el enlace.
+  const esAl = state.user && state.user.role === 'alumno';
+  const box = document.getElementById(esAl ? 'al-enlace-clase' : 'dash-enlace-clase');
+  if (box && state.user) {
     const e = enlaceDeHoy();
     box.style.display = e ? '' : 'none';
     box.innerHTML = e ? '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-left:none;">' +
-      '<div><div class="card-title">🎥 Sesión virtual de hoy</div><div style="font-size:13px;color:var(--gray);margin-top:4px;">Entra con tu nombre completo para que te admitan.</div></div>' +
+      '<div><div class="card-title">🎥 Sesión virtual de hoy</div><div style="font-size:13px;color:var(--gray);margin-top:4px;">' +
+      (esAl ? 'Entra con tu nombre completo para que te admitan.' : 'El mismo botón que ven los alumnos en su inicio.') + '</div></div>' +
       '<button type="button" class="btn btn-navy" style="padding:12px 22px;font-size:14px;" onclick="entrarSesionVirtual()">Entrar a la sesión</button></div>' : '';
   }
   // Equipo
@@ -3266,7 +3278,8 @@ function pintarEnlaceClase() {
   document.getElementById('enlace-quitar').style.display = e ? '' : 'none';
   act.innerHTML = e
     ? 'Publicado para el <b>' + escP(formatDate(e.fecha)) + '</b>' + (e.por ? ' por ' + escP(e.por) : '') +
-      (e.fecha === fechaISO(new Date()) ? ' · <span style="color:var(--green);font-weight:600;">los alumnos lo ven ahora</span>' : e.fecha < fechaISO(new Date()) ? ' · <span style="color:var(--gray);">ya pasó</span>' : '')
+      (e.fecha === fechaISO(new Date()) ? ' · <span style="color:var(--green);font-weight:600;">los alumnos lo ven ahora</span>' : e.fecha < fechaISO(new Date()) ? ' · <span style="color:var(--gray);">ya pasó</span>' : '') +
+      ' <button type="button" class="btn btn-ghost" style="margin-left:6px;padding:6px 12px;font-size:12px;" onclick="abrirEnlaceEquipo()">Entrar a la sesión</button>'
     : '<span style="color:var(--gray);">No hay enlace publicado.</span>';
 }
 async function publicarEnlaceClase() {
@@ -5813,6 +5826,7 @@ function estadoAtt(v) {
 
 // ─── RENDERS ADMIN ───
 function renderDashboard() {
+  pintarEnlaceClase();
   const soyAdmin = esAdmin() && tienePermiso('pagos');
   const cfg = getConfig();
   const hoy = new Date();
