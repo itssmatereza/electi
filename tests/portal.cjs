@@ -229,6 +229,32 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.match(html,/Entrar a la sesión/);assert.ok(!html.includes('zoom.us'),'el enlace no aparece en la página');
       assert.deepEqual(errores,[]);assert.deepEqual(err2,[]);await p2.close();
     });
+    await test('profe: cambio de contraseña obligatorio explica el error y no se queda trabado',async()=>{
+      const DB=datos();DB.usuarios.dueno1={rol:'profesor',name:'Mateo Profe',claveCambiada:true};
+      const {page,errores}=await abrir(browser,DB);
+      const intentar=async(fallo)=>page.evaluate(async f=>{
+        _passIngreso='temporal1';state.user.claveCambiada=false;abrirCambioObligatorio(state.user);
+        bvEl('bv-pass1').value='nueva-Clave-123';bvEl('bv-pass2').value='nueva-Clave-123';
+        window.__FAIL_AUTH=f;window.__passCambiada=false;await bvGuardarPass();window.__FAIL_AUTH='';
+        return {err:bvEl('bv-err1').textContent,abierta:document.getElementById('bienvenida').classList.contains('open')};},fallo);
+      let r=await intentar('auth/network-request-failed');
+      assert.match(r.err,/internet/);assert.ok(r.abierta);
+      r=await intentar('auth/invalid-credential');
+      assert.match(r.err,/Cerrar sesión/);
+      r=await intentar('auth/algo-raro');
+      assert.match(r.err,/auth\/algo-raro/);
+      assert.ok(await page.evaluate(()=>!!document.querySelector('#bv-p1 a[onclick*="bvCerrarSesion"]')));
+      // Todo bien: guarda la marca y entra
+      r=await intentar('');
+      assert.equal(r.abierta,false);
+      assert.equal(await page.evaluate(()=>__FAKE_DB.usuarios.dueno1.claveCambiada),true);
+      // La contraseña cambia pero la marca del perfil falla: entra igual, sin error genérico
+      await page.evaluate(()=>{__FAKE_DB.usuarios.dueno1.claveCambiada=false;window.__FAIL_WRITES=true;});
+      r=await intentar('');
+      await page.evaluate(()=>{window.__FAIL_WRITES=false;});
+      assert.equal(r.abierta,false);assert.match(await toast(page),/Contraseña actualizada/);
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

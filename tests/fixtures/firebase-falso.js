@@ -10,7 +10,7 @@ const fakeAuth={currentUser:user,languageCode:'es'};
 export function onAuthStateChanged(a,cb){setTimeout(()=>cb(window.__NOAUTH?null:user),0);return ()=>{};}
 export const signInWithEmailAndPassword=async()=>({user}); export const signOut=async()=>{};
 export const createUserWithEmailAndPassword=async(a,email)=>{if(email==='ya@x.com'){const e=new Error('x');e.code='auth/email-already-in-use';throw e;}window.__created=email;return {user:{uid:'n1',email}}};
-export const sendPasswordResetEmail=async()=>{}; export const updatePassword=async()=>{};
+export const sendPasswordResetEmail=async()=>{}; export const updatePassword=async()=>{if(window.__FAIL_AUTH){const e=new Error('x');e.code=window.__FAIL_AUTH;throw e;}window.__passCambiada=true;};
 export const EmailAuthProvider={credential(){}}; export const reauthenticateWithCredential=async()=>{};
 export class GoogleAuthProvider{setCustomParameters(){}}
 export const signInWithPopup=async()=>({user}); export const linkWithPopup=async()=>({}); export const deleteUser=async()=>{};

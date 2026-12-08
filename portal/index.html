@@ -1455,6 +1455,7 @@ tbody tr:hover td { background: var(--off); }
         <input type="password" id="bv-pass2" autocomplete="new-password" placeholder="••••••••">
       </div>
       <button class="bv-btn" id="bv-btn1" onclick="bvGuardarPass()">Continuar →</button>
+      <div class="bv-nota"><a href="#" onclick="bvCerrarSesion();return false;" style="color:inherit;">Cerrar sesión</a></div>
     </div>
 
     <!-- 2 · Datos del alumno -->
@@ -9605,10 +9606,14 @@ async function bvGuardarPass() {
   if (!_passIngreso) { bvError(1, 'Por seguridad, vuelve a iniciar sesión antes de cambiar tu contraseña.'); return; }
   const btn = bvEl('bv-btn1');
   btn.disabled = true; btn.textContent = 'Guardando...';
+  // Son dos pasos: la contraseña en Firebase Auth y la marca en el perfil.
+  // Se distinguen para no mostrar un error genérico cuando la contraseña sí cambió.
+  let paso = 'clave';
   try {
     await window.fb.cambiarPass(_passIngreso, p1);
     _passIngreso = p1;
     if (_bvModo === 'clave') {
+      paso = 'perfil';
       await window.fb.updateDoc('usuarios', state.user.username, { claveCambiada: true });
       state.user.claveCambiada = true;
       bvEntrar();
@@ -9618,12 +9623,38 @@ async function bvGuardarPass() {
     bvIr(2);
   } catch (e) {
     const c = (e && e.code) || '';
-    bvError(1, c.indexOf('too-many-requests') !== -1
-      ? 'Demasiados intentos. Espera unos minutos.'
-      : 'No se pudo cambiar la contraseña. Intenta de nuevo.');
+    try { console.error('[ELECTI] cambio de contraseña falló en el paso', paso, c, e); } catch (x) {}
+    if (paso === 'perfil') {
+      // La contraseña nueva ya quedó guardada; solo falló la marca del perfil.
+      // Se deja entrar: en el próximo ingreso se vuelve a pedir y se reintenta.
+      state.user.claveCambiada = true;
+      bvEntrar();
+      toast('✓ Contraseña actualizada. Entra con la nueva la próxima vez.');
+      return;
+    }
+    bvError(1, mensajeCambioClave(c));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = _bvModo === 'clave' ? 'Guardar y entrar →' : 'Continuar →'; }
   }
+}
+
+function mensajeCambioClave(c) {
+  const t = function (k) { return c.indexOf(k) !== -1; };
+  if (t('too-many-requests')) return 'Demasiados intentos. Espera unos minutos.';
+  if (t('network-request-failed')) return 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.';
+  if (t('wrong-password') || t('invalid-credential') || t('invalid-login-credentials') ||
+      t('requires-recent-login') || t('user-token-expired') || t('user-mismatch')) {
+    return 'Tu sesión ya no coincide con la contraseña temporal. Toca «Cerrar sesión», vuelve a entrar con la contraseña que te dio coordinación e inténtalo otra vez.';
+  }
+  if (t('weak-password') || t('password-does-not-meet-requirements')) {
+    return 'Esa contraseña no cumple los requisitos. Prueba con otra más larga, con letras y números.';
+  }
+  return 'No se pudo cambiar la contraseña. Intenta de nuevo. Si se repite, envía a coordinación este código: ' + (c || 'sin código') + '.';
+}
+
+async function bvCerrarSesion() {
+  try { await window.fb.signOut(); } catch (e) {}
+  location.reload();
 }
 
 // ─── Validación de identidad y teléfono (Ecuador) ───
