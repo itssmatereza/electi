@@ -307,6 +307,25 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.match(await r2.page.evaluate(()=>document.body.innerText),/Tienes un pagaré activado/);
       assert.deepEqual(r2.errores,[]);await r2.page.close();
     });
+    await test('pagaré activado: solo las cuotas restantes usan la beca nueva y entra en la facturación',async()=>{
+      const DB=datos();DB.usuarios.al1.beca=0;
+      const {page,errores}=await abrir(browser,DB);
+      const r=await page.evaluate(()=>{
+        const a=state.alumnos.find(x=>x.username==='al1');const M=getMeses(a.sede);
+        const corte=fechaISO(new Date(vencimientoCuota(a.sede,M[2]).getTime()-86400000));
+        getPagos(a).pagare={activo:true,causal:'faltas',fecha:corte,monto:100,condonado:0,abonos:[{v:40,f:corte}],beca:50};
+        const base=getConfig().cuotaBase;
+        navigate('pagos');
+        return {base,c0:cuotaMesDe(a,M[0].k),c1:cuotaMesDe(a,M[1].k),c2:cuotaMesDe(a,M[2].k),cU:cuotaMesDe(a,M[M.length-1].k),
+          valor:deCent(valorPagareCent(a)),n:getConfig().numCuotas,
+          tabla:document.getElementById('pagos-mes').textContent};
+      });
+      assert.equal(r.c0,r.base/2);assert.equal(r.c1,r.base/2);
+      assert.equal(r.c2,r.base);assert.equal(r.cU,r.base);
+      assert.equal(r.valor,r.base/2*r.n,'el valor firmado no cambia al quitar la beca');
+      assert.match(r.tabla,/Pagarés activados/);
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

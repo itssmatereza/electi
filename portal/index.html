@@ -1924,7 +1924,7 @@ tbody tr:hover td { background: var(--off); }
     <!-- Pagarés: activar, abonar, condonar -->
     <div class="card" id="pagares-card" style="margin-top:18px">
       <div class="card-head"><div class="card-title">📜 Pagarés</div></div>
-      <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Los becados y los alumnos de ELECTI Nacional firman un pagaré por el valor de su beca. Es un respaldo: solo se cobra si lo activas por una causal del acuerdo. Al activarlo, el alumno lo ve en su cuenta con el saldo y la fecha límite (120 días). Las cuotas no cambian solas: si le retiras la beca, ajústala en su ficha.</p>
+      <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Los becados y los alumnos de ELECTI Nacional firman un pagaré por el valor de su beca. Es un respaldo: solo se cobra si lo activas por una causal del acuerdo. Al activarlo, el alumno lo ve en su cuenta con el saldo y la fecha límite (120 días). Las cuotas no cambian solas: si le retiras la beca, ajústala en su ficha. El cambio solo afecta las cuotas que vencen desde la fecha de activación; las anteriores conservan la beca firmada.</p>
       <div class="pf-grid" id="pagares-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px"></div>
       <div id="pagares-activos" style="margin-bottom:14px"></div>
       <label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">Alumno
@@ -4091,7 +4091,21 @@ function cuotaCent(al) {
 function cuotaDe(al) { return deCent(cuotaCent(al)); }
 function refBeneficio(al) { return getPagos(al).referidos || {}; }
 function refPct(al,k) { const b=refBeneficio(al),v=Number(k==='mat'?b.matricula:(b.meses||{})[k]); return Number.isFinite(v)&&v>=0&&v<=100?v:0; }
-function cuotaMesCent(al,k) { return Math.round(cuotaCent(al)*(1-refPct(al,k)/100)); }
+// Beca que rige para cada cuota. Si se activó el pagaré, las cuotas que
+// vencían antes de la activación conservan la beca con la que se firmó; desde
+// ahí rige la beca actual de la ficha (la que coordinación ajuste a mano).
+function becaMesPct(al,k) {
+  const x = pagareDe(al), actual = al.beca || 0;
+  if (!x || x.beca == null || !x.fecha) return actual;
+  const m = getMeses(al.sede).find(function(mm){ return mm.k === k; });
+  if (!m) return actual;
+  return fechaISO(vencimientoCuota(al.sede, m)) < x.fecha ? (Number(x.beca) || 0) : actual;
+}
+function cuotaMesBaseCent(al,k) {
+  if (esNacional(al.sede)) return 0;
+  return Math.round(aCent(getConfig().cuotaBase) * (1 - becaMesPct(al,k) / 100));
+}
+function cuotaMesCent(al,k) { return Math.round(cuotaMesBaseCent(al,k)*(1-refPct(al,k)/100)); }
 function cuotaMesDe(al,k) { return deCent(cuotaMesCent(al,k)); }
 function matriculaCent(al) { const base=(al.matricula==='exenta'||esNacional(al.sede))?0:aCent(getConfig().matricula); return Math.round(base*(1-refPct(al,'mat')/100)); }
 // La beca aplica solo sobre las cuotas. La matrícula se cobra siempre,
@@ -4131,8 +4145,10 @@ function valorPagareCent(al) {
   if (!al) return 0;
   const cfg = getConfig(al.sede);
   if (esNacional(al.sede)) return aCent(cfg.matricula) + aCent(cfg.cuotaBase) * cfg.numCuotas;
-  if (!((al.beca || 0) > 0)) return 0;
-  return (aCent(cfg.cuotaBase) - cuotaCent(al)) * cfg.numCuotas;
+  const x = pagareDe(al);
+  const beca = x && x.beca != null ? Number(x.beca) || 0 : (al.beca || 0);
+  if (!(beca > 0)) return 0;
+  return (aCent(cfg.cuotaBase) - Math.round(aCent(cfg.cuotaBase) * (1 - beca / 100))) * cfg.numCuotas;
 }
 function pagareDe(al) {
   const pg = al && state.pagos[al.username];
@@ -6216,6 +6232,10 @@ function renderPagos() {
 
   let tTotal = 0, tCobrado = 0, tPend = 0;
   lista.forEach(a => { const r = resumenPago(a); tTotal += r.total; tCobrado += r.pagado; tPend += r.pendiente; });
+  // Pagarés activados: lo exigible (monto menos condonado) y lo abonado
+  let pgEsp = 0, pgCob = 0;
+  lista.forEach(a => { const e = estadoPagare(a); if (e) { pgEsp += e.monto - e.condonado; pgCob += e.abonado; } });
+  tTotal += pgEsp; tCobrado += pgCob; tPend += Math.max(0, pgEsp - pgCob);
   document.getElementById('pf-total').textContent = '$' + dinero(tTotal);
   // Si hay un filtro puesto, que se note: el Dashboard siempre muestra a todos.
   document.getElementById('pf-total-lbl').textContent = sedeF === 'ALL' ? 'Facturable del ciclo' : 'Facturable · solo ' + (esBloque ? nombreBloque(sedeF) : nombreModalidad(sedeF));
@@ -6253,6 +6273,7 @@ function renderPagos() {
     unicos.forEach(a => { const r2 = resumenPago(a); uEsp += r2.total; if (r2.unicoPagado) uCob += r2.total; });
     filas += filaMes('Pago único (semestre)', uEsp, uCob);
   }
+  if (pgEsp > 0) filas += filaMes('Pagarés activados', pgEsp, pgCob);
   document.getElementById('pagos-mes').innerHTML = filas;
 
   if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="' + (resumen ? 7 : M.length + 6) + '" style="text-align:center;color:var(--gray);padding:32px;">No hay alumnos en esta vista.</td></tr>'; return; }
