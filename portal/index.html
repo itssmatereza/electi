@@ -335,6 +335,16 @@ img, svg, table { max-width: 100%; }
 .page-sub { font-size: 14px; color: var(--gray); margin-bottom: 32px; }
 .area-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
 .page-sub.con-tabs { margin-bottom: 18px; }
+.hoy-card { margin-bottom: 18px; }
+.hoy-item { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.hoy-item:last-child { border-bottom: none; }
+.hoy-ico { width: 38px; height: 38px; border-radius: 10px; flex: 0 0 38px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.hoy-ico.rojo { background: #FEE2E2; } .hoy-ico.ambar { background: #FEF3C7; } .hoy-ico.azul { background: #E8F0FE; }
+.hoy-txt { flex: 1; min-width: 0; }
+.hoy-txt b { display: block; font-size: 14px; color: var(--text); }
+.hoy-txt span { display: block; font-size: 12.5px; color: var(--gray); margin-top: 2px; }
+.hoy-item .btn { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; }
+@media (max-width: 600px) { .hoy-item { flex-wrap: wrap; } .hoy-item .btn { margin-left: 52px; } }
 .area-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
 .area-tabs button { background: none; border: none; border-bottom: 2.5px solid transparent; padding: 10px 14px; font: inherit; font-size: 14px; color: var(--gray); cursor: pointer; margin-bottom: -1px; }
 .area-tabs button:hover { color: var(--navy); }
@@ -1767,38 +1777,14 @@ tbody tr:hover td { background: var(--off); }
       <!-- Acciones rápidas -->
       <div class="qa-row" id="dash-acciones"></div>
 
-      <!-- Generación en curso: listas, asistencia, cobro del mes y pendientes de inscripción -->
-      <div class="adm" id="dash-admisiones" style="display:none"></div>
+      <!-- Para hoy: lo que necesita atención, con su botón -->
+      <div class="card hoy-card">
+        <div class="card-head"><div class="card-title">Para hoy</div><span class="badge badge-gray" id="hoy-count">0</span></div>
+        <div id="dash-hoy"></div>
+      </div>
 
-      <!-- Métricas -->
+      <!-- Cifras del ciclo -->
       <div class="al-metrics" id="dash-metrics"></div>
-
-      <!-- Gráficos -->
-      <div class="dash-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;">
-        <div class="card" id="card-chart-cobranza">
-          <div class="card-head"><div class="card-title">💰 Cobranza por mes</div></div>
-          <div style="position:relative;height:210px;"><canvas id="chart-cobranza"></canvas></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><div class="card-title">📈 Asistencia por sesión</div></div>
-          <div style="position:relative;height:210px;"><canvas id="chart-asistencia"></canvas></div>
-        </div>
-      </div>
-
-      <!-- Alertas y actividad -->
-      <div class="dash-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title">⚠ Requieren atención</div>
-            <span class="badge badge-gray" id="alertas-count">0</span>
-          </div>
-          <div id="alertas-list"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><div class="card-title">🕒 Actividad reciente</div></div>
-          <div id="dash-actividad"></div>
-        </div>
-      </div>
     </div>
 
     <!-- ASISTENCIA -->
@@ -2671,7 +2657,6 @@ tbody tr:hover td { background: var(--off); }
 
 <!-- Chart.js baja sin frenar la pantalla. La librería de Excel (casi 1 MB)
      solo se descarga cuando alguien importa o descarga un Excel. -->
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
@@ -4493,7 +4478,7 @@ function launchApp() {
 // ─── NAV ───
 const ADMIN_NAV = [
   { section: 'Inicio' },
-  { id: 'dashboard', label: '▦ Dashboard' },
+  { id: 'dashboard', label: '⌂ Inicio' },
   { section: 'Programa' },
   { id: 'asistencia', label: '✓ Asistencia' },
   { id: 'historial', label: '≡ Historial' },
@@ -4593,7 +4578,7 @@ const BN_ICONS = {
 };
 
 const BN_TITULOS = {
-  dashboard: 'Dashboard', asistencia: 'Tomar asistencia', historial: 'Historial',
+  dashboard: 'Inicio', asistencia: 'Tomar asistencia', historial: 'Historial',
   pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', inscripciones: 'Inscripciones pendientes',
   multas: 'Multas y fondo', alumnos: 'Alumnos',
   materiales: 'Materiales', anuncios: 'Anuncios', config: 'Configuración', equipo: 'Equipo', registro: 'Registro de cambios',
@@ -6069,36 +6054,34 @@ function renderDashboard() {
     return '<button class="qa-btn" onclick="' + a.fn + '"><div class="qa-ico" style="background:' + a.bg + ';">' + a.ico + '</div><span class="qa-lbl">' + a.lbl + '</span></button>';
   }).join('');
 
-  // ── Métricas ──
-  const pcts = state.alumnos.map(function(a){ return getAlumnoStats(a.username).pct; }).filter(function(p){ return p !== null; });
+  // ── Para hoy ──
+  // Todo sale de lo que ya se cargó al entrar: el inicio no hace lecturas.
+  pintarParaHoy(soyAdmin);
+  // ── Cifras del ciclo ──
+  const A = state.alumnos.filter(function(a){ return !a.suspendido; });
+  const pcts = A.map(function(a){ return getAlumnoStats(a.username).pct; }).filter(function(p){ return p !== null; });
   const asistProm = pcts.length ? Math.round(pcts.reduce(function(a,b){return a+b;},0) / pcts.length) : null;
   const sesiones = Object.keys(state.asistencia).length;
-  const enRiesgo = state.alumnos.filter(function(a){
-    const s = getAlumnoStats(a.username); return s.total > 0 && s.faltas >= 2;
-  }).length;
-
-  let metricas = [];
+  const metricas = [];
   metricas.push({ ico:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>',
-    cls:'ico-blue', lbl:'Alumnos', val:state.alumnos.length,
-    sub: codigosEnUso().map(function(c){
-      return state.alumnos.filter(function(a){ return codSede(a.sede) === c; }).length + ' ' + nombreSede(c);
-    }).join(' · ') });
-  metricas.push({ ico:'<path d="M20 6L9 17l-5-5"/>', cls:'ico-green', lbl:'Asistencia',
+    cls:'ico-blue', lbl:'Alumnos activos', val:A.length,
+    sub: codigosEnUso().map(function(c){ return A.filter(function(a){ return codSede(a.sede) === c; }).length + ' ' + nombreSede(c); }).join(' · ') });
+  metricas.push({ ico:'<path d="M20 6L9 17l-5-5"/>', cls:'ico-green', lbl:'Asistencia promedio',
     val: asistProm !== null ? asistProm + '%' : '—', sub: sesiones + (sesiones === 1 ? ' sesión registrada' : ' sesiones registradas') });
-
   if (soyAdmin) {
-    let cobrado = 0, pendiente = 0, total = 0;
-    state.alumnos.forEach(function(a){ const r = resumenPago(a); cobrado += r.pagado; pendiente += r.pendiente; total += r.total; });
-    const tasa = total > 0 ? Math.round((cobrado / total) * 100) : 0;
+    let cobrado = 0, total = 0, mora = 0;
+    state.alumnos.forEach(function(a){ const r = resumenPago(a); cobrado += r.pagado; total += r.total; });
+    state.alumnos.forEach(function(a){ mora += montoVencido(a); });
     metricas.push({ ico:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
-      cls:'ico-green', lbl:'Cobrado', val:'$' + dinero(cobrado), sub: tasa + '% de $' + dinero(total) + ' facturable' });
+      cls:'ico-green', lbl:'Cobrado del ciclo', val:'$' + dinero(cobrado), sub:(total > 0 ? Math.round(cobrado * 100 / total) : 0) + '% de $' + dinero(total) });
     metricas.push({ ico:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-      cls:'ico-yellow', lbl:'Por cobrar', val:'$' + dinero(pendiente), sub: enRiesgo > 0 ? enRiesgo + ' en riesgo de faltas' : 'Sin alumnos en riesgo' });
+      cls:'ico-yellow', lbl:'Vencido sin pagar', val:'$' + dinero(mora), sub:'Cuotas y matrículas en mora' });
   } else {
+    const enRiesgo = A.filter(function(a){ const s2 = getAlumnoStats(a.username); return s2.total > 0 && s2.faltas >= 2; }).length;
     metricas.push({ ico:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
       cls:'ico-blue', lbl:'Materiales', val:state.materiales.length, sub:'Recursos publicados' });
     metricas.push({ ico:'<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
-      cls:'ico-red', lbl:'En riesgo', val:enRiesgo, sub:'Cerca del límite de faltas' });
+      cls:'ico-red', lbl:'Cerca del límite', val:enRiesgo, sub:'Alumnos con 2 faltas o más' });
   }
   document.getElementById('dash-metrics').innerHTML = metricas.map(function(m){
     return '<div class="al-metric"><div class="al-metric-top">' +
@@ -6107,142 +6090,110 @@ function renderDashboard() {
       '<div class="al-metric-val">' + m.val + '</div>' +
       '<div class="al-metric-sub">' + m.sub + '</div></div>';
   }).join('');
+}
 
-  // ── Gráfico de cobranza (solo admin) ──
-  const cardCob = document.getElementById('card-chart-cobranza');
-  if (!soyAdmin) {
-    cardCob.style.display = 'none';
-    document.querySelector('#page-dashboard .dash-grid').style.gridTemplateColumns = '1fr';
-  } else {
-    cardCob.style.display = '';
-    const cv = document.getElementById('chart-cobranza');
-    if (cv && typeof Chart !== 'undefined') {
-      if (window._chCob) { try { window._chCob.destroy(); } catch(e){} }
-      const mens = state.alumnos.filter(function(a){ return a.plan !== 'unico'; });
-      const labels = [], esperado = [], cobrado2 = [];
-      let matE = 0, matC = 0;
-      mens.forEach(function(a){ const mm = matriculaDe(a); matE += mm; if (getPagos(a).mat) matC += mm; });
-      labels.push('Matríc.'); esperado.push(matE); cobrado2.push(matC);
-      const M = getMeses('UIO');
-      M.forEach(function(mo){
-        let e = 0, c = 0;
-        mens.forEach(function(a){ const q=cuotaMesDe(a,mo.k); e+=q; if(getPagos(a).m[mo.k]) c+=q; });
-        labels.push(mo.label); esperado.push(e); cobrado2.push(c);
-      });
-      // Sin esta barra, quien eligió pago único quedaba fuera del gráfico y la
-      // suma no cuadraba con el facturable de Pagos.
-      const unicosD = state.alumnos.filter(function(a){ return a.plan === 'unico'; });
-      if (unicosD.length) {
-        let uE = 0, uC = 0;
-        unicosD.forEach(function(a){ const r = resumenPago(a); uE += r.total; if (r.unicoPagado) uC += r.total; });
-        labels.push('P. único'); esperado.push(uE); cobrado2.push(uC);
-      }
-      window._chCob = new Chart(cv, {
-        type:'bar',
-        data:{ labels:labels, datasets:[
-          { label:'Cobrado', data:cobrado2, backgroundColor:'#22C55E', borderRadius:6, barPercentage:0.7 },
-          { label:'Esperado', data:esperado, backgroundColor:'#E2E8F4', borderRadius:6, barPercentage:0.7 }
-        ]},
-        options:{ responsive:true, maintainAspectRatio:false,
-          plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'circle', font:{size:11}, color:'#7A8BAD' } },
-            tooltip:{ backgroundColor:'#0D2A6E', padding:10, cornerRadius:8,
-              callbacks:{ label:function(ctx){ return ctx.dataset.label + ': $' + dinero(ctx.parsed.y); } } } },
-          scales:{ y:{ beginAtZero:true, ticks:{ color:'#7A8BAD', font:{size:11}, callback:function(v){ return '$' + dinero(v); } }, grid:{ color:'#E2E8F4' } },
-                   x:{ ticks:{ color:'#7A8BAD', font:{size:10} }, grid:{ display:false } } },
-          animation:{ duration:700 } }
-      });
+// Monto vencido de un alumno: matrícula y cuotas en mora (pago único: el total).
+function montoVencido(a) {
+  if (a.suspendido) return 0;
+  const r = resumenPago(a);
+  if (!r.mora) return 0;
+  if (r.unico) return r.pendiente;
+  let v = 0;
+  getMeses(a.sede).forEach(function(m){ if (estadoMes(a, m) === 'overdue') v += cuotaMesDe(a, m.k); });
+  if (!getPagos(a).mat && r.mat > 0 && cicloArrancado(a.sede)) v += r.mat;
+  return v;
+}
+
+// Lista priorizada de lo que hay que hacer, cada cosa con su botón.
+function pintarParaHoy(soyAdmin) {
+  const cont = document.getElementById('dash-hoy');
+  if (!cont) return;
+  const items = [];
+  const add = function(prio, ico, tono, titulo, detalle, boton, fn) { items.push({ prio, ico, tono, titulo, detalle, boton, fn }); };
+  const hoy = new Date(), hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const dias = ['dom','lun','mar','mié','jue','vie','sáb'];
+  const corta = function(d){ return dias[d.getDay()] + ' ' + d.getDate() + ' ' + MES_LARGO[d.getMonth()].slice(0, 3); };
+  const A = state.alumnos.filter(function(a){ return !a.suspendido; });
+  const plural = function(n, uno, varios){ return n + ' ' + (n === 1 ? uno : varios); };
+
+  // Asistencia: hoy y sesiones pasadas sin lista
+  if (tienePermiso('asistencia')) {
+    const activos = tiposActivos(), hoyT = tipoDelDia(hoy.getDay());
+    if (hoyT && activos[hoyT] && !state.asistencia[hoyT + '_' + fechaISO(hoy)])
+      add(1, '✓', 'azul', 'Pasar lista de hoy', TIPO_CORTO[hoyT] + ' · ' + (HORARIO_SESION[hoyT] || ''), 'Pasar lista', 'pasarListaHoy()');
+    const ini = inicioClases('UIO'), ini0 = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate()), sin = [];
+    for (let d = new Date(ini0); d < hoy0; d.setDate(d.getDate() + 1)) {
+      const t = DOW_SESION[d.getDay()];
+      if (t && activos[t] && !state.asistencia[t + '_' + fechaISO(d)]) sin.push({ t: t, d: new Date(d) });
     }
-  }
-
-  // ── Gráfico de asistencia por sesión ──
-  const cv2 = document.getElementById('chart-asistencia');
-  if (cv2 && typeof Chart !== 'undefined') {
-    if (window._chAsis) { try { window._chAsis.destroy(); } catch(e){} }
-    const claves = Object.keys(state.asistencia).sort(function(a,b){ return a.split('_')[1].localeCompare(b.split('_')[1]); });
-    if (claves.length === 0) {
-      cv2.parentElement.innerHTML = '<div class="empty"><p>Aún no hay sesiones registradas.</p></div>';
-    } else {
-      const labels = [], datos = [];
-      claves.forEach(function(k){
-        const ses = state.asistencia[k];
-        const vals = Object.keys(ses).map(function(u){ return ses[u]; });
-        const presentes = vals.filter(function(v){ return v === 'P' || (typeof v === 'string' && v.charAt(0) === 'T'); }).length;
-        labels.push(formatDate(k.split('_')[1]));
-        datos.push(vals.length ? Math.round((presentes / vals.length) * 100) : 0);
-      });
-      window._chAsis = new Chart(cv2, {
-        type:'line',
-        data:{ labels:labels, datasets:[{ label:'% de asistencia', data:datos,
-          borderColor:'#1565C0', backgroundColor:'rgba(66,165,245,0.14)', fill:true, tension:0.35,
-          borderWidth:2.5, pointBackgroundColor:'#1565C0', pointBorderColor:'#fff', pointBorderWidth:2, pointRadius:4, pointHoverRadius:6 }]},
-        options:{ responsive:true, maintainAspectRatio:false,
-          plugins:{ legend:{ display:false },
-            tooltip:{ backgroundColor:'#0D2A6E', padding:10, cornerRadius:8, displayColors:false,
-              callbacks:{ label:function(ctx){ return 'Asistencia: ' + ctx.parsed.y + '%'; } } } },
-          scales:{ y:{ beginAtZero:true, max:100, ticks:{ color:'#7A8BAD', font:{size:11}, callback:function(v){ return v + '%'; } }, grid:{ color:'#E2E8F4' } },
-                   x:{ ticks:{ color:'#7A8BAD', font:{size:10}, maxRotation:0, autoSkip:true, maxTicksLimit:6 }, grid:{ display:false } } },
-          animation:{ duration:700 } }
-      });
+    if (sin.length) {
+      const u = sin[sin.length - 1];
+      add(0, '!', 'rojo', plural(sin.length, 'sesión sin lista', 'sesiones sin lista'),
+        'La más reciente: ' + corta(u.d) + ' · ' + TIPO_CORTO[u.t] + '. Sin lista no se calculan faltas ni multas.',
+        'Registrar', "navigate('asistencia');abrirSesion('" + u.t + "','" + fechaISO(u.d) + "')");
     }
-  }
-
-  // ── Alertas ──
-  const alertDiv = document.getElementById('alertas-list');
-  const alertas = [];
-  state.alumnos.forEach(function(a){
-    const st = getAlumnoStats(a.username);
-    const nom = a.name + ' · ' + nombreSede(a.sede);
-    if (st.total > 0 && st.faltas > 2) alertas.push({ n:nom, tag:'Faltas: ' + faltasTxt(st.faltas) + ' — revisión', cls:'badge-red' });
-    else if (st.total > 0 && st.faltas === 2) alertas.push({ n:nom, tag:'En el límite de faltas', cls:'badge-yellow' });
-    if (soyAdmin) {
-      const r = resumenPago(a);
-      const dm = diasMora(a);
-      if (a.suspendido) alertas.push({ n:nom, tag:'⛔ Suspendido', cls:'badge-red',
-        accion:'<button class="btn btn-ghost" style="font-size:11px;padding:4px 10px;" onclick="toggleSuspension(\'' + a.username + '\')">Reactivar</button>' });
-      else if (dm >= 10) alertas.push({ n:nom, tag:dm + ' días de mora', cls:'badge-red',
-        accion:'<button class="btn btn-red" style="font-size:11px;padding:4px 10px;" onclick="toggleSuspension(\'' + a.username + '\')">Suspender</button>' });
-      else if (r.mora) alertas.push({ n:nom, tag:'En mora' + (dm > 0 ? ' (' + dm + ' días)' : ''), cls:'badge-yellow' });
-      const mu = multasResumen(a.username);
-      if (mu.pend > 0) alertas.push({ n:nom, tag:'Multas $' + dinero(mu.pend), cls:'badge-yellow' });
-    }
-  });
-  document.getElementById('alertas-count').textContent = alertas.length;
-  alertDiv.innerHTML = alertas.length === 0
-    ? '<div class="empty"><p>Todo en orden. Sin alertas pendientes.</p></div>'
-    : alertas.map(function(x){
-        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;">' +
-          '<span style="font-size:13.5px;font-weight:600;">' + x.n + '</span>' +
-          '<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="badge ' + x.cls + '">' + x.tag + '</span>' + (x.accion || '') + '</span></div>';
-      }).join('');
-
-  // ── Actividad reciente ──
-  const act = [];
-  Object.keys(state.asistencia).forEach(function(k){
-    const partes = k.split('_');
-    const ses = state.asistencia[k];
-    const n = Object.keys(ses).length;
-    act.push({ fecha:partes[1], ico:'✓', bg:'#F0FDF4',
-      titulo:'Asistencia registrada — ' + nombreTipo(partes[0]).toLowerCase(),
-      desc:n + (n === 1 ? ' alumno' : ' alumnos') });
-  });
-  state.anuncios.forEach(function(a){
-    act.push({ fecha:a.fecha, ico:'🔔', bg:'#FEF2F2', titulo:'Anuncio: ' + a.titulo, desc:a.autor ? 'Por ' + a.autor : 'Publicado' });
-  });
-  if (soyAdmin) {
-    state.multas.forEach(function(m){
-      const al = state.alumnos.find(function(x){ return x.username === m.username; });
-      act.push({ fecha:m.fecha, ico:'⏱', bg:'#FFF7ED', titulo:'Multa de $' + dinero(m.monto) + (al ? ' — ' + al.name : ''), desc:m.motivo });
+    // Enlace de la sesión virtual de hoy o mañana
+    const man = new Date(hoy0.getTime() + 86400000);
+    [hoy0, man].forEach(function(d, i){
+      const t = tipoDelDia(d.getDay());
+      if (!t || t === 'sabado' || !activos[t]) return;
+      const e = state.enlaceClase;
+      if (!(e && e.fecha === fechaISO(d)))
+        add(i === 0 ? 1 : 3, '🎥', 'ambar', 'Falta el enlace de la sesión virtual de ' + (i === 0 ? 'hoy' : 'mañana'),
+          'Los alumnos ven el botón para entrar solo cuando está publicado.', 'Publicar enlace', "navigate('asistencia')");
     });
   }
-  act.sort(function(a,b){ return (b.fecha || '').localeCompare(a.fecha || ''); });
-  const act8 = act.slice(0, 8);
-  document.getElementById('dash-actividad').innerHTML = act8.length === 0
-    ? '<div class="empty"><p>Sin actividad todavía. Aparecerá aquí cuando registres asistencia o publiques anuncios.</p></div>'
-    : act8.map(function(x){
-        return '<div class="act-item"><div class="act-ico" style="background:' + x.bg + ';">' + x.ico + '</div>' +
-          '<div class="act-body"><div class="act-title">' + x.titulo + '</div><div class="act-desc">' + x.desc + '</div></div>' +
-          '<div class="act-date">' + formatDate(x.fecha) + '</div></div>';
-      }).join('');
+  // Faltas
+  let riesgo = 0, limite = 0;
+  A.forEach(function(a){ const st = getAlumnoStats(a.username); if (st.total > 0 && st.faltas > 2) riesgo++; else if (st.total > 0 && st.faltas === 2) limite++; });
+  if (riesgo) add(2, '🗓', 'rojo', plural(riesgo, 'alumno pasó', 'alumnos pasaron') + ' el límite de faltas',
+    'Revisa su continuidad' + (soyAdmin ? ' y, si corresponde, su pagaré.' : '.'), 'Ver historial', "navigate('historial')");
+  if (limite) add(5, '🗓', 'ambar', plural(limite, 'alumno está', 'alumnos están') + ' en el límite (2 faltas)',
+    'Una falta más abre una revisión.', 'Ver historial', "navigate('historial')");
+
+  if (soyAdmin) {
+    // Mora
+    const enMora = A.filter(function(a){ return montoVencido(a) > 0; });
+    if (enMora.length) {
+      const total = enMora.reduce(function(v, a){ return v + montoVencido(a); }, 0);
+      add(2, '$', 'rojo', plural(enMora.length, 'alumno en mora', 'alumnos en mora'), '$' + dinero(total) + ' vencido sin pagar.',
+        'Ver en Cobranza', "_filtroCobro='mora';navigate('pagos')");
+    }
+    // Cuota que vence en los próximos 7 días
+    const mes = getMeses('UIO').find(function(m){ const v = vencimientoCuota('UIO', m); return v >= hoy0 && (v - hoy0) <= 7 * 86400000; });
+    if (mes) {
+      let deben = 0, pag = 0;
+      A.filter(function(a){ return a.plan !== 'unico'; }).forEach(function(a){ if (cuotaMesDe(a, mes.k) > 0) { deben++; if (getPagos(a).m[mes.k]) pag++; } });
+      if (deben > pag) add(4, '📅', 'azul', 'La cuota de ' + mes.label + ' vence el ' + mes.vence,
+        pag + ' de ' + deben + ' ya pagaron.', 'Ver Cobranza', "_filtroCobro='todos';navigate('pagos')");
+    }
+    // Pagarés
+    let pgVenc = 0, pgPronto = 0;
+    state.alumnos.forEach(function(a){ const e = estadoPagare(a); if (!e || e.saldo <= 0) return;
+      if (e.estado === 'vencido') pgVenc++; else if ((new Date(e.vence + 'T12:00:00') - hoy0) <= 15 * 86400000) pgPronto++; });
+    if (pgVenc) add(2, '📜', 'rojo', plural(pgVenc, 'pagaré vencido', 'pagarés vencidos'), 'Pasó el plazo de 120 días con saldo pendiente.', 'Ver pagarés', "navigate('pagares')");
+    if (pgPronto) add(4, '📜', 'ambar', plural(pgPronto, 'pagaré vence', 'pagarés vencen') + ' en menos de 15 días', 'Recuérdales el saldo.', 'Ver pagarés', "navigate('pagares')");
+  }
+  // Multas
+  if (esAdmin() && tienePermiso('multas')) {
+    let multas = 0; A.forEach(function(a){ multas += multasResumen(a.username).pend; });
+    if (multas > 0) add(6, '⏱', 'ambar', 'Multas por cobrar', '$' + dinero(multas) + ' del fondo de convivencia.', 'Ver multas', "navigate('multas')");
+  }
+  // Inscripciones
+  if (esAdmin()) {
+    const pend = A.filter(function(a){ const e = estadoInscripcion(a); return !e.cuenta || e.acuerdo === false || e.matricula === false; }).length;
+    if (pend) add(5, '🧾', 'azul', plural(pend, 'inscripción incompleta', 'inscripciones incompletas'), 'Cuenta, acuerdo o matrícula pendientes.', 'Ver detalle', "navigate('inscripciones')");
+    const susp = state.alumnos.filter(function(a){ return a.suspendido; }).length;
+    if (susp) add(7, '⛔', 'ambar', plural(susp, 'cuenta suspendida', 'cuentas suspendidas'), 'No pueden entrar al portal ni a las sesiones.', 'Ver alumnos', "navigate('alumnos')");
+  }
+
+  items.sort(function(x, y){ return x.prio - y.prio; });
+  document.getElementById('hoy-count').textContent = items.length;
+  cont.innerHTML = items.length ? items.map(function(it){
+    return '<div class="hoy-item"><div class="hoy-ico ' + it.tono + '" aria-hidden="true">' + it.ico + '</div>' +
+      '<div class="hoy-txt"><b>' + escP(it.titulo) + '</b><span>' + escP(it.detalle) + '</span></div>' +
+      '<button type="button" class="btn btn-ghost" onclick="' + it.fn + '">' + it.boton + '</button></div>';
+  }).join('') : '<div class="empty" style="padding:22px 0"><p>Todo al día. No hay nada pendiente por ahora ✓</p></div>';
 }
 
 function renderHistorial() {

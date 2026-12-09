@@ -361,6 +361,21 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.deepEqual(s2,['Inicio','Programa']);
       assert.deepEqual(r2.errores,[]);await r2.page.close();
     });
+    await test('inicio: «Para hoy» lista lo pendiente con su botón y no lee nada',async()=>{
+      const DB=datos();DB.pagos.al3.mat=false;DB.usuarios.al2.onboarding={hecho:false};
+      const {page,errores}=await abrir(browser,DB);
+      const lecturas=await page.evaluate(()=>{window.__lecturas=0;const g=window.fb.getDoc,gs=window.fb.getDocs;
+        window.fb.getDoc=function(){window.__lecturas++;return g.apply(this,arguments);};
+        window.fb.getDocs=function(){window.__lecturas++;return gs.apply(this,arguments);};
+        navigate('dashboard');return window.__lecturas;});
+      assert.equal(lecturas,0,'el inicio no hace lecturas');
+      const txt=await page.evaluate(()=>document.getElementById('dash-hoy').textContent);
+      assert.match(txt,/inscripciones? incompletas?/);
+      assert.ok(await page.evaluate(()=>document.querySelectorAll('#dash-hoy .hoy-item button').length>0));
+      assert.ok(await page.evaluate(()=>document.querySelectorAll('#dash-metrics .al-metric').length===4));
+      assert.ok(await page.evaluate(()=>!document.getElementById('chart-cobranza')));
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});
