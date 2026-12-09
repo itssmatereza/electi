@@ -341,6 +341,26 @@ img, svg, table { max-width: 100%; }
 .area-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
 .page-sub.con-tabs { margin-bottom: 18px; }
 .hoy-card { margin-bottom: 18px; }
+.aus-fila { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--border); flex-wrap:wrap; }
+.aus-fila b { display:block; font-size:14px; }
+.aus-fila span { font-size:12.5px; color:var(--gray); }
+.att-aviso { font-size:12px; color:var(--navy); background:#E8F0FE; border-radius:6px; padding:3px 8px; margin-top:4px; display:inline-block; }
+.al-cal-fila { display:flex; gap:12px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--border); }
+.al-cal-fila:last-of-type { border-bottom:none; }
+.al-cal-dia { flex:0 0 46px; text-align:center; background:var(--off); border-radius:9px; padding:5px 0; }
+.al-cal-dia b { display:block; font-size:17px; color:var(--navy); line-height:1.1; }
+.al-cal-dia span { font-size:10.5px; color:var(--gray); text-transform:uppercase; }
+.al-cal-txt { font-size:13px; line-height:1.45; color:var(--text); }
+.al-cal-txt span { color:var(--gray); font-size:12px; }
+.enc-estrellas { display:flex; gap:6px; }
+.enc-estrellas button { font-size:26px; line-height:1; background:none; border:none; color:#D5DCEA; cursor:pointer; padding:4px; min-width:44px; min-height:44px; }
+.enc-estrellas button.on { color:#F2B01E; }
+.pr-etapas { display:flex; flex-wrap:wrap; gap:6px; list-style:none; padding:0; margin:10px 0 0; counter-reset:et; }
+.pr-etapas li { font-size:11.5px; padding:4px 9px; border-radius:999px; background:var(--off); color:var(--gray); }
+.pr-etapas li.hecha { background:#DCFCE7; color:#15803D; }
+.pr-etapas li.actual { background:var(--navy); color:#fff; font-weight:700; }
+.pr-com { font-size:12.5px; padding:8px 10px; background:var(--off); border-radius:8px; margin-top:6px; }
+.pr-com span { color:var(--gray); font-size:11.5px; }
 .hoy-item { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--border); }
 .hoy-item:last-child { border-bottom: none; }
 .hoy-ico { width: 38px; height: 38px; border-radius: 10px; flex: 0 0 38px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
@@ -1814,6 +1834,11 @@ tbody tr:hover td { background: var(--off); }
       <div class="page-title">Asistencia</div>
       <div class="page-sub">Toca una sesión del calendario para pasar lista o revisar lo registrado</div>
 
+      <div class="card" id="avisos-card" style="display:none;">
+        <div class="card-head"><div><div class="card-title">📩 Avisos de los alumnos</div><div style="font-size:12.5px;color:var(--gray);margin-top:3px;">Atrasos y faltas que avisaron desde el portal. Los atrasos avisados se marcan con «Avisó» al pasar lista.</div></div></div>
+        <div id="avisos-lista"></div>
+      </div>
+
       <div class="card" id="enlace-card">
         <div class="card-head"><div class="card-title">🎥 Enlace de la sesión virtual</div></div>
         <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:12px;">Pega aquí el enlace de Zoom o Meet de la clase. Los alumnos lo ven como un botón en su inicio, solo el día de la sesión y solo si su cuenta está activa. No lo compartas por WhatsApp.</p>
@@ -1870,6 +1895,11 @@ tbody tr:hover td { background: var(--off); }
       </div>
       <div class="att-barra" id="att-barra"><div><b id="att-barra-n">—</b><small id="att-barra-s"></small></div>
         <button class="btn btn-sky" onclick="saveAttendance()">Guardar</button></div>
+      <div class="card" id="opiniones-card" style="display:none;">
+        <div class="card-head"><div><div class="card-title">⭐ Opiniones de las sesiones</div><div style="font-size:12.5px;color:var(--gray);margin-top:3px;">Lo que responden los alumnos en la encuesta de 30 segundos después de cada sesión. Solo lo ve administración.</div></div>
+          <button class="btn btn-ghost" onclick="cargarOpiniones()">Ver opiniones</button></div>
+        <div id="opiniones-lista"></div>
+      </div>
     </div>
 
     <!-- HISTORIAL -->
@@ -1899,6 +1929,10 @@ tbody tr:hover td { background: var(--off); }
     <div class="page" id="page-pagos">
       <div class="page-title">Cobranza</div>
       <div class="page-sub" id="pagos-sub">Clic en cada casilla para marcar pagado. Mora: cuota impaga después del día 5 del mes.</div>
+      <div class="card" id="comprobantes-card" style="display:none">
+        <div class="card-head"><div><div class="card-title">🧾 Comprobantes por revisar</div><div style="font-size:12.5px;color:var(--gray);margin-top:3px;">Enviados por los alumnos desde su portal. Al aprobar, la cuota queda marcada como pagada.</div></div></div>
+        <div id="comprobantes-lista"></div>
+      </div>
       <div class="stats-row">
         <div class="stat-card"><div class="stat-card-label" id="pf-total-lbl">Facturable del ciclo</div><div class="stat-card-val" id="pf-total">$0</div></div>
         <div class="stat-card"><div class="stat-card-label">Cobrado</div><div class="stat-card-val green" id="pf-cobrado">$0</div></div>
@@ -3904,7 +3938,7 @@ async function cargarDatosAlumno(uid, previa) {
   // El alumno lee solo lo suyo: su perfil, sus datos privados, sus pagos (con
   // sus multas) y su resumen de asistencia. Antes leia todas las sesiones del
   // ciclo y el documento de multas de toda la generacion.
-  const [perfil, priv, misPagos, resumen, anunciosD, materialesD, cfg] = await Promise.all([
+  const [perfil, priv, misPagos, resumen, anunciosD, materialesD, cfg, miPortalD] = await Promise.all([
     window.fb.getDoc('usuarios', uid),
     window.fb.getDoc('privados', uid).catch(() => null),
     window.fb.getDoc('pagos', uid).catch(() => null),
@@ -3912,7 +3946,9 @@ async function cargarDatosAlumno(uid, previa) {
     p.anuncios.then(valorPrecargado),
     p.materiales.then(valorPrecargado),
     Promise.resolve(cfgPrevio),
+    window.fb.getDoc('alumnoPortal', uid).catch(() => null),
   ]);
+  state.miPortal = miPortalD ? Object.assign({}, miPortalD, { _existe: true }) : {};
   state.equipo = [];
   state.retirados = [];
   state.alumnos = perfil ? [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, priv ? limpiarId(priv) : {}, { username: uid })))))] : [];
@@ -4019,6 +4055,7 @@ async function cargarDatos(rol, previa) {
   _cargaCompleta = _erroresCarga.length === 0;
   if (!_cargaCompleta) avisarCargaIncompleta();
   else setTimeout(migracionesPendientes, 400);
+  setTimeout(cargarPortalAlumnos, 900);   // avisos y comprobantes de los alumnos, con caché
 }
 function limpiarId(d) { const o = Object.assign({}, d); delete o._id; return o; }
 let _privFaltan = [], _multasViejas = null, _migrando = false;
@@ -4699,7 +4736,8 @@ function navigate(page) {
   if (page === 'alumno-home') renderAlumnoHome();
   if (page === 'alumno-materiales') renderMateriales('alumno');
   if (page === 'alumno-anuncios') { renderAnunciosAlumno(); anunciosVistos(); }
-  if (page === 'asistencia') { pintarEnlaceClase();
+  if (page === 'asistencia') { pintarEnlaceClase(); pintarAvisosEquipo();
+    const opC = document.getElementById('opiniones-card'); if (opC) opC.style.display = esAdmin() ? '' : 'none';
     const barra = document.getElementById('att-barra');
     if (barra && !(state.attSession && state.attSession.key)) barra.classList.remove('on');
     renderCalendario();
@@ -5701,6 +5739,7 @@ function abrirSesion(tipo, fecha) {
   }
   state.attSession = { key: tipo + '_' + fecha, tipo: tipo, fecha: fecha,
                        data: Object.assign({}, state.asistencia[tipo + '_' + fecha] || {}), invitados: {} };
+  aplicarAvisos(state.attSession);
   loadAttendance();
   renderCalendario();
   const card = document.getElementById('att-card');
@@ -5745,7 +5784,9 @@ function loadAttendance() {
     const cur = saved[al.username] || '';
     const esT = typeof cur === 'string' && cur.startsWith('T');
     const minutos = esT && cur.includes(':') ? cur.split(':')[1] : '10';
-    const avisoT = esT && leerTardanza(cur).aviso !== false;
+    const avTarde = avisoDe(al.username, tipo, fecha);
+    const avisoT = esT ? leerTardanza(cur).aviso !== false : !!(avTarde && avTarde.tipo === 'tarde');
+    const minutosAv = !esT && avTarde && avTarde.tipo === 'tarde' ? String(avTarde.min) : null;
     if (esVoluntario(al, tipo)) return `<div class="att-row">
       <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name} <span class="badge badge-navy" style="font-size:10px;">Invitado · voluntario</span></div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
       <div class="att-toggle">
@@ -5758,11 +5799,11 @@ function loadAttendance() {
       </div>
     </div>`;
     return `<div class="att-row">
-      <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name}</div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div></div></div>
+      <div class="tbl-nombre">${avatarHTML(al)}<div><div class="att-name">${al.name}</div><div class="att-info">${nombreSede(al.sede)} · ${al.colegio || ''}</div>${notaAviso(al.username)}</div></div>
       <div class="att-toggle">
         <button class="att-btn presente ${cur==='P'?'selected-p':''}" onclick="setAtt('${al.username}','P',this)">✓ Presente</button>
         <button class="att-btn tardanza ${esT?'selected-t':''}" onclick="setAtt('${al.username}','T',this)">⏱ Tardanza</button>
-        <input type="number" id="min-${al.username}" value="${minutos}" min="5" step="5" onchange="setMin('${al.username}',this.value)" title="Minutos de atraso"
+        <input type="number" id="min-${al.username}" value="${minutosAv || minutos}" min="5" step="5" onchange="setMin('${al.username}',this.value)" title="Minutos de atraso"
           style="width:58px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;display:${esT?'inline-block':'none'};">
         <label title="Si avisó antes del atraso: $2 cada 10 min. Sin aviso: $4." style="display:${esT?'inline-flex':'none'};align-items:center;gap:4px;font-size:12px;color:var(--gray);cursor:pointer;"><input type="checkbox" id="av-${al.username}" ${avisoT?'checked':''} onchange="setAviso('${al.username}',this.checked)">Avisó</label>
         <button class="att-btn fj ${cur==='FJ'?'selected-fj':''}" onclick="setAtt('${al.username}','FJ',this)">📋 F. Just.</button>
@@ -6210,6 +6251,15 @@ function pintarParaHoy(soyAdmin) {
     if (susp) add(7, '⛔', 'ambar', plural(susp, 'cuenta suspendida', 'cuentas suspendidas'), 'No pueden entrar al portal ni a las sesiones.', 'Ver alumnos', "navigate('alumnos')");
   }
 
+  // Avisos y comprobantes que mandaron los alumnos
+  if (esAdmin() && tienePermiso('asistencia')) {
+    const pendAv = avisosEquipo().filter(function(a){ return a.tipo === 'falta' && !a.rev && a.fecha >= fechaISO(new Date(Date.now() - 7 * 864e5)); }).length;
+    if (pendAv) add(1, '📩', 'ambar', plural(pendAv, 'aviso de falta por revisar', 'avisos de falta por revisar'), 'Decide si quedan justificadas antes de pasar lista.', 'Revisar', "navigate('asistencia')");
+  }
+  if (soyAdmin) {
+    const pendC = comprobantesPendientes().length;
+    if (pendC) add(1, '🧾', 'azul', plural(pendC, 'comprobante por revisar', 'comprobantes por revisar'), 'Al aprobarlo, la cuota queda pagada.', 'Revisar', "navigate('pagos')");
+  }
   items.sort(function(x, y){ return x.prio - y.prio; });
   document.getElementById('hoy-count').textContent = items.length;
   cont.innerHTML = items.length ? items.map(function(it){
@@ -6267,6 +6317,7 @@ function filaMes(nombre, esp, cob) {
 let _filtroCobro = 'todos';
 function renderPagos() {
   if(!tienePermiso('pagos'))return;
+  pintarComprobantesEquipo();
   const tbody = document.getElementById('pagos-table');
   pintarSelectorPagos();
 
@@ -6925,12 +6976,457 @@ function renderAnuncios() {
 // Inicio del alumno (auditoría oct-2026): primero el saludo y la próxima clase,
 // después lo pendiente con su botón, y luego cuatro bloques sin repetir datos.
 const BLOQUES_ALUMNO = [
+  { id: 'avisos', titulo: '📩 Avisar atraso o falta', contenido: '<div id="al-avisos"></div>' },
+  { id: 'calendario', titulo: '📅 Mi calendario', contenido: '<div id="al-calendario"></div>' },
   { id: 'asistencia', titulo: '🗓 Mi asistencia', contenido: '<div id="al-faltas"></div><div id="al-asistencia-tl" style="margin-top:6px;"></div>' },
-  { id: 'pagos', titulo: '💳 Mi cuenta', contenido: '<div id="al-pagos"></div>' },
+  { id: 'pagos', titulo: '💳 Mi cuenta', contenido: '<div id="al-pagos"></div><div id="al-comprobante"></div>' },
+  { id: 'proyecto', titulo: '🚀 Mi proyecto', contenido: '<div id="al-proyecto"></div>' },
   { id: 'cert', titulo: '🎓 Mi certificado', contenido: '<div id="al-cert"></div>' },
   { id: 'anuncios', titulo: '🔔 Últimos anuncios', contenido: '<div id="al-anuncios"></div>' },
 ];
 const FASES_NOMBRE = ['Explorar','Decidir','Planificar','Conseguir','Ejecutar','Cerrar y proyectar'];
+
+// ═══════════════ PORTAL DEL ALUMNO: avisos, calendario, comprobantes, encuesta y proyecto ═══════════════
+//
+// alumnoPortal/{uid}: lo escribe el alumno (avisos, comprobantes, encuestas
+// respondidas) y el equipo solo agrega su revisión en revAvisos /
+// revComprobantes. El equipo lo lee con caché local e incremental por 't':
+// cada entrada solo trae lo que cambió desde la última vez.
+// opiniones/{uid}: respuestas de la encuesta, solo para administración.
+// proyectos/{uid}: el proyecto del alumno; se lee al abrirlo, no al entrar.
+const MALLA_ENTREGABLES = ['Contrato de aprendizaje firmado y diagnóstico inicial','Ficha de las tres problemáticas que más te molestan',
+  'Ruta de aprendizaje individual','Árbol de problemas y tres ideas de proyecto por equipo','Mapa de actores y evidencia de validación',
+  'Proyecto elegido y justificado','Objetivos y alcance definidos','Acta de constitución aprobada','Marco lógico completo','Cronograma del proyecto',
+  'Tabla de recursos con cotizaciones reales','Plan de acción y presupuesto aprobados','Identidad visual del proyecto',
+  'Propuesta de auspicio y mapeo de auspiciantes','Campaña lista para publicar','Auspicios cerrados, campaña lanzada y matriz de riesgos',
+  'Guion de evento y croquis','Equipo asignado y compras ejecutadas','Proyecto ejecutado','Acta de cierre operativo',
+  'Liquidación y reporte al auspiciante','Informe de impacto','Informe final entregado','Portafolio y defensa ante jurado'];
+const SEMANAS_CICLO = 24;
+const ENLACE_COMPROBANTE = /^https:\/\/[^\s"'<>]{6,500}$/;
+function idCorto() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function semanaDe(sede, fecha) {
+  const ini = inicioClases(sede), i0 = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate());
+  const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+  if (d < i0) return 0;
+  return Math.floor((d - i0) / (7 * 86400000)) + 1;
+}
+// Sesiones del alumno desde 'desde' hasta el fin del ciclo (24 semanas).
+function sesionesFuturas(al, desde, max) {
+  const out = [], tipos = sesionesDe(al.sede).filter(function(t){ return tiposActivos()[t]; });
+  const ini = inicioClases(al.sede), fin = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + SEMANAS_CICLO * 7);
+  const d = new Date(Math.max(new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()), new Date(ini.getFullYear(), ini.getMonth(), ini.getDate())));
+  for (; d < fin && out.length < (max || 999); d.setDate(d.getDate() + 1)) {
+    const t = DOW_SESION[d.getDay()];
+    if (t && tipos.indexOf(t) !== -1) out.push({ tipo: t, fecha: new Date(d), semana: semanaDe(al.sede, d) });
+  }
+  return out;
+}
+function horaSesion(tipo) {
+  const m = String(HORARIO_SESION[tipo] || '').match(/(\d{1,2}):(\d{2})\s*–\s*(\d{1,2}):(\d{2})/);
+  return m ? { h1: +m[1], m1: +m[2], h2: +m[3], m2: +m[4] } : { h1: 18, m1: 0, h2: 20, m2: 0 };
+}
+
+// ─── Lado del alumno ───
+function miPortal() { return state.miPortal || {}; }
+async function guardarMiPortal(cambios) {
+  const uid = state.user.username, d = miPortal();
+  const datos = Object.assign({}, cambios, { t: new Date().toISOString() });
+  try {
+    if (d._existe) await window.fb.updateDoc('alumnoPortal', uid, datos);
+    else await window.fb.setDoc('alumnoPortal', uid, datos);
+    state.miPortal = Object.assign({}, d, datos, { _existe: true });
+    return true;
+  } catch (e) { console.error(e); toast('⚠ No se pudo enviar. Revisa tu conexión e intenta otra vez.'); return false; }
+}
+function revisionDe(d, campo, id) { return ((d && d[campo]) || {})[id] || null; }
+
+// 1. Avisos de atraso o falta
+function pintarAvisosAlumno() {
+  const box = document.getElementById('al-avisos');
+  if (!box) return;
+  const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
+  const prox = sesionesFuturas(me, new Date(), 6);
+  const hoyISO = fechaISO(new Date());
+  const opciones = prox.map(function(s){ const f = fechaISO(s.fecha);
+    return '<option value="' + s.tipo + '_' + f + '">' + (f === hoyISO ? 'Hoy' : formatDate(f)) + ' · ' + TIPO_CORTO[s.tipo] + '</option>'; }).join('');
+  const hoySes = prox.find(function(s){ return fechaISO(s.fecha) === hoyISO; });
+  const mios = (miPortal().avisos || []).filter(a => a.fecha >= fechaISO(new Date(Date.now() - 14 * 864e5)))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 4);
+  const estado = function(a){
+    if (a.tipo === 'tarde') return '<span class="badge badge-green">Avisado</span>';
+    const r = revisionDe(miPortal(), 'revAvisos', a.id);
+    return !r ? '<span class="badge badge-gray">En revisión</span>' : r.estado === 'justificada' ? '<span class="badge badge-green">Justificada</span>' : '<span class="badge badge-yellow">No justificada</span>';
+  };
+  const inp = 'padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13.5px;width:100%;box-sizing:border-box';
+  box.innerHTML = (prox.length ? '' : '<p style="font-size:13px;color:var(--gray)">No tienes sesiones próximas.</p>') +
+    (hoySes ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><b style="font-size:13.5px;flex:1 1 160px">¿Llegas tarde hoy?</b>' +
+      '<select id="av-min" aria-label="Minutos de atraso" style="' + inp + ';width:auto">' + [10, 15, 20, 30, 45, 60].map(m => '<option value="' + m + '">~' + m + ' min</option>').join('') + '</select>' +
+      '<button type="button" class="btn btn-navy" onclick="avisarAtraso()">Avisar atraso</button></div>' +
+      '<p style="font-size:12px;color:var(--gray);margin:-4px 0 14px">Si avisas antes, la multa es de $2 cada 10 min en vez de $4.</p>' : '') +
+    (prox.length ? '<details class="al-det"><summary>No podré asistir a una sesión</summary>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+      '<label style="font-size:12.5px;font-weight:600">Sesión<select id="av-ses" style="' + inp + ';margin-top:4px">' + opciones + '</select></label>' +
+      '<label style="font-size:12.5px;font-weight:600">Motivo<textarea id="av-motivo" rows="2" maxlength="300" placeholder="Ej.: cita médica, evento del colegio, viaje familiar" style="' + inp + ';margin-top:4px"></textarea></label>' +
+      '<p style="font-size:12px;color:var(--gray);margin:0">Coordinación revisa el motivo y decide si la falta queda justificada.</p>' +
+      '<button type="button" class="btn btn-navy" style="align-self:flex-start" onclick="avisarFalta()">Enviar aviso</button></div></details>' : '') +
+    (mios.length ? '<div style="margin-top:12px">' + mios.map(function(a){
+      return '<div class="al-cuota-row"><span style="font-size:12.5px">' + (a.tipo === 'tarde' ? 'Atraso de ~' + a.min + ' min' : 'Falta') + ' · ' + formatDate(a.fecha) + ' · ' + escP(TIPO_CORTO[a.sesion] || '') +
+        (a.motivo ? '<br><span style="color:var(--gray);font-size:11.5px">' + escP(a.motivo) + '</span>' : '') + '</span>' + estado(a) + '</div>';
+    }).join('') + '</div>' : '');
+}
+async function avisarAtraso() {
+  const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
+  const hoy = fechaISO(new Date());
+  const s = sesionesFuturas(me, new Date(), 2).find(x => fechaISO(x.fecha) === hoy);
+  if (!s) { toast('Hoy no tienes sesión'); return; }
+  const min = parseInt(document.getElementById('av-min').value, 10) || 10;
+  const lista = (miPortal().avisos || []).filter(a => !(a.tipo === 'tarde' && a.fecha === hoy && a.sesion === s.tipo));
+  lista.push({ id: idCorto(), tipo: 'tarde', fecha: hoy, sesion: s.tipo, min: min, t: new Date().toISOString() });
+  if (await guardarMiPortal({ avisos: lista.slice(-80) })) { toast('✓ Avisamos a tus profesores que llegas ~' + min + ' min tarde'); pintarAvisosAlumno(); }
+}
+async function avisarFalta() {
+  const v = (document.getElementById('av-ses').value || '').split('_');
+  const motivo = document.getElementById('av-motivo').value.trim();
+  if (v.length !== 2) { toast('Elige la sesión'); return; }
+  if (motivo.length < 5) { toast('Cuéntanos el motivo'); return; }
+  const lista = (miPortal().avisos || []).filter(a => !(a.tipo === 'falta' && a.fecha === v[1] && a.sesion === v[0]));
+  lista.push({ id: idCorto(), tipo: 'falta', fecha: v[1], sesion: v[0], motivo: motivo.slice(0, 300), t: new Date().toISOString() });
+  if (await guardarMiPortal({ avisos: lista.slice(-80) })) { toast('✓ Aviso enviado a coordinación'); pintarAvisosAlumno(); }
+}
+
+// 2. Calendario del ciclo
+function pintarCalendarioAlumno() {
+  const box = document.getElementById('al-calendario');
+  if (!box) return;
+  const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
+  const ses = sesionesFuturas(me, new Date(), 6);
+  const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+  const pagos = getMeses(me.sede).filter(m => vencimientoCuota(me.sede, m) >= hoy0 && cuotaMesDe(me, m.k) > 0 && !getPagos(me).m[m.k] && me.plan !== 'unico').slice(0, 2);
+  const nac = esNacional(me.sede);
+  const ev = ses.map(s => ({ f: s.fecha, html: '<b>' + escP(TIPO_NOMBRE[s.tipo]) + '</b>' + (s.semana ? ' · semana ' + s.semana : '') +
+      '<br><span>' + escP(HORARIO_SESION[s.tipo]) + (!nac && s.tipo === 'sabado' && MALLA_ENTREGABLES[s.semana - 1] ? ' · Entregable: ' + escP(MALLA_ENTREGABLES[s.semana - 1]) : '') + '</span>' }))
+    .concat(pagos.map(m => ({ f: vencimientoCuota(me.sede, m), html: '<b>Vence la cuota de ' + escP(m.label) + '</b><br><span>$' + dinero(cuotaMesDe(me, m.k)) + '</span>' })))
+    .sort((a, b) => a.f - b.f);
+  const dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  box.innerHTML = ev.length
+    ? ev.map(e => '<div class="al-cal-fila"><div class="al-cal-dia"><b>' + e.f.getDate() + '</b><span>' + dias[e.f.getDay()] + ' ' + MES_LARGO[e.f.getMonth()].slice(0, 3) + '</span></div><div class="al-cal-txt">' + e.html + '</div></div>').join('') +
+      '<button type="button" class="btn btn-ghost" style="margin-top:10px" onclick="descargarCalendario()">Agregar a mi calendario</button>' +
+      '<p style="font-size:11.5px;color:var(--gray);margin:6px 0 0">Incluye todas tus sesiones y fechas de pago, con recordatorio.</p>'
+    : '<p style="font-size:13px;color:var(--gray)">El ciclo terminó. ¡Gracias por ser parte de ELECTI!</p>';
+}
+function descargarCalendario() {
+  const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
+  const pad = n => String(n).padStart(2, '0');
+  const fl = (d, h, m) => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(h) + pad(m) + '00';
+  const esc = s => String(s).replace(/[\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const nac = esNacional(me.sede), ahora = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ELECTI//Portal//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:ELECTI'];
+  sesionesFuturas(me, new Date()).forEach(function(s){
+    const h = horaSesion(s.tipo);
+    const desc = (s.semana ? 'Semana ' + s.semana + '. ' : '') + (!nac && s.tipo === 'sabado' && MALLA_ENTREGABLES[s.semana - 1] ? 'Entregable: ' + MALLA_ENTREGABLES[s.semana - 1] + '. ' : '') +
+      (s.tipo === 'sabado' ? '' : 'Entra desde el botón del portal: https://electi.unionestudiantil.org/portal/');
+    L.push('BEGIN:VEVENT', 'UID:electi-' + s.tipo + '-' + fechaISO(s.fecha) + '-' + me.username + '@electi', 'DTSTAMP:' + ahora,
+      'DTSTART;TZID=America/Guayaquil:' + fl(s.fecha, h.h1, h.m1), 'DTEND;TZID=America/Guayaquil:' + fl(s.fecha, h.h2, h.m2),
+      'SUMMARY:' + esc('ELECTI · ' + TIPO_NOMBRE[s.tipo]), 'DESCRIPTION:' + esc(desc), s.tipo === 'sabado' ? 'LOCATION:Quito' : 'LOCATION:Zoom',
+      'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('ELECTI en 2 horas'), 'END:VALARM', 'END:VEVENT');
+  });
+  if (me.plan !== 'unico') getMeses(me.sede).forEach(function(m){
+    const v = vencimientoCuota(me.sede, m);
+    if (v < new Date() || !(cuotaMesDe(me, m.k) > 0)) return;
+    L.push('BEGIN:VEVENT', 'UID:electi-cuota-' + m.k + '-' + me.username + '@electi', 'DTSTAMP:' + ahora,
+      'DTSTART;VALUE=DATE:' + fl(v, 0, 0).slice(0, 8), 'SUMMARY:' + esc('ELECTI · vence la cuota de ' + m.label + ' ($' + dinero(cuotaMesDe(me, m.k)) + ')'),
+      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Mañana vence tu cuota de ELECTI'), 'END:VALARM', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const blob = new Blob([L.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ELECTI-calendario.ics';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+
+// 3. Comprobante de pago
+function conceptosPendientes(me) {
+  const p = getPagos(me), out = [];
+  if (me.plan === 'unico') { if (!p.unico && resumenPago(me).total > 0) out.push({ k: 'unico', t: 'Pago único', v: resumenPago(me).total }); return out; }
+  if (!p.mat && matriculaDe(me) > 0) out.push({ k: 'mat', t: 'Matrícula', v: matriculaDe(me) });
+  getMeses(me.sede).forEach(m => { if (!p.m[m.k] && cuotaMesDe(me, m.k) > 0) out.push({ k: m.k, t: 'Cuota ' + m.label, v: cuotaMesDe(me, m.k) }); });
+  const e = estadoPagare(me); if (e && e.saldo > 0) out.push({ k: 'pagare', t: 'Abono al pagaré', v: e.saldo });
+  const mu = multasResumen(me.username); if (mu.pend > 0) out.push({ k: 'multas', t: 'Multas por atraso', v: mu.pend });
+  return out;
+}
+function pintarComprobanteAlumno() {
+  const box = document.getElementById('al-comprobante');
+  if (!box) return;
+  const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
+  const cs = conceptosPendientes(me);
+  const env = (miPortal().comprobantes || []).slice().sort((a, b) => (b.t || '').localeCompare(a.t || '')).slice(0, 3);
+  const est = function(c){ const r = revisionDe(miPortal(), 'revComprobantes', c.id);
+    return !r ? '<span class="badge badge-gray">En revisión</span>' : r.estado === 'aprobado' ? '<span class="badge badge-green">Aprobado</span>'
+      : '<span class="badge badge-red" title="' + escP(r.nota || '') + '">Rechazado</span>'; };
+  const inp = 'padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13.5px;width:100%;box-sizing:border-box';
+  box.innerHTML = (cs.length ? '<details class="al-det"><summary>Enviar comprobante de pago</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+      '<label style="font-size:12.5px;font-weight:600">¿Qué pagaste?<select id="cp-concepto" style="' + inp + ';margin-top:4px">' + cs.map(c => '<option value="' + c.k + '" data-v="' + dinero(c.v) + '">' + escP(c.t) + ' · $' + dinero(c.v) + '</option>').join('') + '</select></label>' +
+      '<label style="font-size:12.5px;font-weight:600">Monto pagado ($)<input id="cp-monto" type="number" min="0.01" step="0.01" value="' + dinero(cs[0].v) + '" style="' + inp + ';margin-top:4px"></label>' +
+      '<label style="font-size:12.5px;font-weight:600">Link del comprobante<input id="cp-url" type="url" placeholder="https://drive.google.com/…" style="' + inp + ';margin-top:4px"></label>' +
+      '<p style="font-size:12px;color:var(--gray);margin:0">Sube la foto de tu transferencia a Google Drive (o similar), compártela con «cualquiera con el enlace» y pega aquí el link.</p>' +
+      '<button type="button" class="btn btn-navy" style="align-self:flex-start" onclick="enviarComprobante()">Enviar a coordinación</button></div></details>' : '') +
+    (env.length ? '<div style="margin-top:8px">' + env.map(c => '<div class="al-cuota-row"><span style="font-size:12.5px">Comprobante · ' + escP(c.concepto) + ' · $' + dinero(c.monto) +
+      '<br><span style="color:var(--gray);font-size:11.5px">' + formatDate(String(c.t).slice(0, 10)) + '</span></span>' + est(c) + '</div>').join('') + '</div>' : '');
+  const sel = document.getElementById('cp-concepto');
+  if (sel) sel.onchange = function(){ const o = sel.options[sel.selectedIndex]; document.getElementById('cp-monto').value = o.dataset.v; };
+}
+async function enviarComprobante() {
+  const sel = document.getElementById('cp-concepto'), url = document.getElementById('cp-url').value.trim();
+  const monto = Math.round(Number(document.getElementById('cp-monto').value) * 100) / 100;
+  if (!ENLACE_COMPROBANTE.test(url)) { toast('Pega el link completo del comprobante (empieza con https://)'); return; }
+  if (!(monto > 0)) { toast('Escribe el monto que pagaste'); return; }
+  const o = sel.options[sel.selectedIndex];
+  const lista = (miPortal().comprobantes || []).concat([{ id: idCorto(), clave: sel.value, concepto: o.textContent.split(' · ')[0], monto: monto, url: url, t: new Date().toISOString() }]);
+  if (await guardarMiPortal({ comprobantes: lista.slice(-40) })) { toast('✓ Comprobante enviado. Coordinación lo revisará.'); pintarComprobanteAlumno(); }
+}
+
+// 5. Encuesta de la sesión
+function encuestaPendiente() {
+  const uid = state.user.username, hechas = miPortal().encuestas || [];
+  const limite = fechaISO(new Date(Date.now() - 4 * 864e5)), hoy = fechaISO(new Date());
+  const claves = Object.keys(state.asistencia).filter(function(k){
+    const v = (state.asistencia[k] || {})[uid], f = k.split('_')[1] || '';
+    return f >= limite && f <= hoy && (v === 'P' || (typeof v === 'string' && v.charAt(0) === 'T')) && hechas.indexOf(k) === -1;
+  }).sort();
+  return claves.length ? claves[claves.length - 1] : null;
+}
+function abrirEncuesta(k) {
+  const [tipo, fecha] = k.split('_');
+  const est = (id, lbl) => '<div class="field"><label>' + lbl + '</label><div class="enc-estrellas" role="radiogroup" aria-label="' + lbl + '" data-q="' + id + '">' +
+    [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="false" aria-label="' + n + ' de 5" onclick="marcarEstrella(this,' + n + ')">★</button>').join('') + '</div></div>';
+  document.getElementById('enc-cuerpo').innerHTML = '<p style="font-size:13px;color:var(--gray);margin:-4px 0 14px">' + escP(TIPO_NOMBRE[tipo]) + ' · ' + formatDate(fecha) + '. Son 30 segundos y nos ayudan a mejorar.</p>' +
+    est('s1', '¿Qué tal la sesión en general?') + est('s2', '¿Qué tan claro fue el facilitador?') + est('s3', '¿Qué tan útil fue para tu proyecto?') +
+    '<div class="field"><label>¿Qué mejorarías? <span style="font-weight:400;color:var(--gray)">(opcional)</span></label><textarea id="enc-txt" rows="2" maxlength="400"></textarea></div>';
+  document.getElementById('modal-encuesta').dataset.k = k;
+  openModal('modal-encuesta');
+}
+function marcarEstrella(btn, n) {
+  const g = btn.parentElement; g.dataset.v = n;
+  Array.from(g.children).forEach((b, i) => { b.classList.toggle('on', i < n); b.setAttribute('aria-checked', i === n - 1 ? 'true' : 'false'); });
+}
+async function enviarEncuesta() {
+  const m = document.getElementById('modal-encuesta'), k = m.dataset.k, uid = state.user.username;
+  const v = {}; let falta = false;
+  m.querySelectorAll('.enc-estrellas').forEach(g => { const n = parseInt(g.dataset.v, 10); if (!n) falta = true; v[g.dataset.q] = n; });
+  if (falta) { toast('Marca las tres preguntas'); return; }
+  const r = { id: k, s1: v.s1, s2: v.s2, s3: v.s3, txt: document.getElementById('enc-txt').value.trim().slice(0, 400), t: new Date().toISOString() };
+  try {
+    let previas = [];
+    try { const d = await window.fb.getDoc('opiniones', uid); previas = (d && d.items) || []; } catch (e) {}
+    await window.fb.setDoc('opiniones', uid, { items: previas.filter(x => x.id !== k).concat([r]).slice(-80), t: r.t });
+  } catch (e) { console.error(e); toast('⚠ No se pudo enviar. Intenta otra vez.'); return; }
+  await guardarMiPortal({ encuestas: (miPortal().encuestas || []).concat([k]).slice(-80) });
+  closeModal('modal-encuesta'); toast('¡Gracias por tu opinión!'); renderAlumnoHome();
+}
+
+// 6. Mi proyecto
+const ETAPAS_PROYECTO = FASES_NOMBRE;
+async function pintarProyectoAlumno(cargar) {
+  const box = document.getElementById('al-proyecto');
+  if (!box) return;
+  if (!cargar && !state.miProyecto) {
+    box.innerHTML = '<p style="font-size:13px;color:var(--gray);margin:0 0 10px">El espacio de tu proyecto: en qué etapa vas, tus avances y los comentarios de tu mentor.</p>' +
+      '<button type="button" class="btn btn-ghost" onclick="pintarProyectoAlumno(true)">Abrir mi proyecto</button>';
+    return;
+  }
+  if (!state.miProyecto) {
+    box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Cargando…</p>';
+    try { state.miProyecto = (await window.fb.getDoc('proyectos', state.user.username)) || {}; } catch (e) { box.innerHTML = '<p style="font-size:13px;color:var(--gray)">No se pudo cargar. Intenta de nuevo.</p>'; return; }
+  }
+  box.innerHTML = htmlProyecto(state.miProyecto, true);
+}
+function htmlProyecto(p, editable) {
+  p = p || {};
+  const etapa = Number(p.etapa) || 0;
+  const inp = 'padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13.5px;width:100%;box-sizing:border-box';
+  const pasos = '<ol class="pr-etapas">' + ETAPAS_PROYECTO.map((e, i) => '<li class="' + (i < etapa ? 'hecha' : i === etapa ? 'actual' : '') + '">' + escP(e) + '</li>').join('') + '</ol>';
+  const avances = (p.avances || []).slice().reverse().slice(0, 6).map(a => '<div class="al-cuota-row"><span style="font-size:12.5px">' + escP(a.txt) + '<br><span style="color:var(--gray);font-size:11px">' + formatDate(String(a.t).slice(0, 10)) + '</span></span></div>').join('');
+  const coms = (p.comentarios || []).slice().reverse().slice(0, 6).map(c => '<div class="pr-com"><b>' + escP(c.por || 'Mentor') + '</b> · <span>' + formatDate(String(c.t).slice(0, 10)) + '</span><div>' + escP(c.txt) + '</div></div>').join('');
+  if (editable) return '<label style="font-size:12.5px;font-weight:600;display:block">Nombre del proyecto<input id="pr-nombre" maxlength="80" value="' + escP(p.nombre || '') + '" placeholder="Ej.: UCulture" style="' + inp + ';margin-top:4px"></label>' +
+      '<label style="font-size:12.5px;font-weight:600;display:block;margin-top:8px">¿De qué se trata?<textarea id="pr-desc" rows="2" maxlength="500" style="' + inp + ';margin-top:4px">' + escP(p.descripcion || '') + '</textarea></label>' +
+      '<div style="font-size:12.5px;font-weight:600;margin:12px 0 6px">¿En qué etapa vas?</div>' +
+      '<select id="pr-etapa" style="' + inp + '">' + ETAPAS_PROYECTO.map((e, i) => '<option value="' + i + '"' + (i === etapa ? ' selected' : '') + '>' + (i + 1) + '. ' + escP(e) + '</option>').join('') + '</select>' + pasos +
+      '<label style="font-size:12.5px;font-weight:600;display:block;margin-top:8px">Nuevo avance <span style="font-weight:400;color:var(--gray)">(opcional)</span><textarea id="pr-avance" rows="2" maxlength="400" placeholder="Qué lograste esta semana" style="' + inp + ';margin-top:4px"></textarea></label>' +
+      '<button type="button" class="btn btn-navy" style="margin-top:10px" onclick="guardarProyecto()">Guardar</button>' +
+      (avances ? '<div style="font-size:12.5px;font-weight:600;margin:14px 0 4px">Mis avances</div>' + avances : '') +
+      '<div style="font-size:12.5px;font-weight:600;margin:14px 0 4px">Comentarios de tu mentor</div>' + (coms || '<p style="font-size:12.5px;color:var(--gray);margin:0">Todavía no hay comentarios.</p>');
+  return (p.nombre ? '<div style="font-size:15px;font-weight:700">' + escP(p.nombre) + '</div>' : '<p style="font-size:13px;color:var(--gray)">El alumno aún no registra su proyecto.</p>') +
+    (p.descripcion ? '<p style="font-size:13px;margin:4px 0 0">' + escP(p.descripcion) + '</p>' : '') + pasos +
+    (avances ? '<div style="font-size:12.5px;font-weight:600;margin:10px 0 4px">Avances</div>' + avances : '') +
+    '<div style="font-size:12.5px;font-weight:600;margin:12px 0 4px">Comentarios</div>' + (coms || '<p style="font-size:12.5px;color:var(--gray);margin:0">Sin comentarios todavía.</p>');
+}
+async function guardarProyecto() {
+  const uid = state.user.username, p = state.miProyecto || {};
+  const nombre = document.getElementById('pr-nombre').value.trim().slice(0, 80);
+  if (!nombre) { toast('Ponle nombre a tu proyecto'); return; }
+  const av = document.getElementById('pr-avance').value.trim().slice(0, 400);
+  const datos = { nombre: nombre, descripcion: document.getElementById('pr-desc').value.trim().slice(0, 500),
+    etapa: parseInt(document.getElementById('pr-etapa').value, 10) || 0,
+    avances: (p.avances || []).concat(av ? [{ txt: av, t: new Date().toISOString() }] : []).slice(-60), t: new Date().toISOString() };
+  try {
+    if (p._id || p.nombre) await window.fb.updateDoc('proyectos', uid, datos); else await window.fb.setDoc('proyectos', uid, datos);
+    state.miProyecto = Object.assign({}, p, datos, { _id: uid });
+    toast('✓ Proyecto guardado'); pintarProyectoAlumno(true);
+  } catch (e) { console.error(e); toast('⚠ No se pudo guardar. Intenta otra vez.'); }
+}
+
+// ─── Lado del equipo ───
+function clavePortalCache() { return 'electi_portal_' + (state.user && state.user.username); }
+async function cargarPortalAlumnos(completo) {
+  if (!state.user || state.user.role === 'alumno') return;
+  let cache = null;
+  try { cache = completo ? null : JSON.parse(localStorage.getItem(clavePortalCache()) || 'null'); } catch (e) {}
+  const docs = (cache && cache.docs) || {};
+  try {
+    const nuevos = await window.fb.getDocsDesde('alumnoPortal', 't', (cache && cache.ultima) || '2000');
+    (nuevos || []).forEach(function(d){ const id = d._id; const o = Object.assign({}, d); delete o._id; docs[id] = o; });
+  } catch (e) { console.warn('alumnoPortal', e); if (!cache) return; }
+  const ultima = Object.keys(docs).reduce((m, k) => (docs[k].t || '') > m ? docs[k].t : m, '');
+  try { localStorage.setItem(clavePortalCache(), JSON.stringify({ docs: docs, ultima: ultima })); } catch (e) {}
+  state.portalAlumnos = docs;
+  pintarAvisosEquipo();
+  const act = document.querySelector('.page.active');
+  if (act && act.id === 'page-dashboard') renderDashboard();
+  if (act && act.id === 'page-pagos') renderPagos();
+}
+function avisosEquipo() {
+  const out = [], P = state.portalAlumnos || {};
+  Object.keys(P).forEach(function(uid){
+    const al = state.alumnos.find(a => a.username === uid); if (!al) return;
+    (P[uid].avisos || []).forEach(a => out.push(Object.assign({ uid: uid, al: al, rev: revisionDe(P[uid], 'revAvisos', a.id) }, a)));
+  });
+  return out;
+}
+function avisoDe(uid, tipo, fecha) {
+  return avisosEquipo().filter(a => a.uid === uid && a.sesion === tipo && a.fecha === fecha).sort((x, y) => (y.t || '').localeCompare(x.t || ''))[0] || null;
+}
+function aplicarAvisos(ses) {
+  avisosEquipo().forEach(function(a){
+    if (a.fecha !== ses.fecha || a.sesion !== ses.tipo) return;
+    if (a.tipo === 'falta' && a.rev && a.rev.estado === 'justificada' && ses.data[a.uid] === undefined) ses.data[a.uid] = 'FJ';
+  });
+}
+function notaAviso(uid) {
+  const s = state.attSession; if (!s || !s.key) return '';
+  const a = avisoDe(uid, s.tipo, s.fecha); if (!a) return '';
+  return a.tipo === 'tarde' ? '<div class="att-aviso">🕒 Avisó que llega ~' + a.min + ' min tarde</div>'
+    : '<div class="att-aviso">📩 Avisó que no vendrá: ' + escP(a.motivo || '') + (a.rev ? (a.rev.estado === 'justificada' ? ' · justificada' : ' · no justificada') : ' · por revisar') + '</div>';
+}
+function pintarAvisosEquipo() {
+  const card = document.getElementById('avisos-card'); if (!card) return;
+  const desde = fechaISO(new Date(Date.now() - 7 * 864e5));
+  const lista = avisosEquipo().filter(a => a.fecha >= desde).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.al.name || '').localeCompare(b.al.name || ''));
+  card.style.display = lista.length ? '' : 'none';
+  const puede = esAdmin() && tienePermiso('asistencia');
+  document.getElementById('avisos-lista').innerHTML = lista.map(function(a){
+    const est = a.tipo === 'tarde' ? '<span class="badge badge-gray">Atraso avisado</span>'
+      : a.rev ? (a.rev.estado === 'justificada' ? '<span class="badge badge-green">Justificada</span>' : '<span class="badge badge-yellow">No justificada</span>')
+      : (puede ? '<button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="revisarAviso(\'' + a.uid + '\',\'' + a.id + '\',\'justificada\')">Justificar</button>' +
+                 '<button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="revisarAviso(\'' + a.uid + '\',\'' + a.id + '\',\'no\')">No justificar</button>'
+               : '<span class="badge badge-gray">Por revisar</span>');
+    return '<div class="aus-fila"><div><b>' + escP(a.al.name) + '</b><span>' + (a.tipo === 'tarde' ? 'Llega ~' + a.min + ' min tarde' : 'No vendrá: ' + escP(a.motivo || '')) +
+      ' · ' + formatDate(a.fecha) + ' · ' + escP(TIPO_CORTO[a.sesion] || '') + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + est + '</div></div>';
+  }).join('');
+}
+async function revisarAviso(uid, id, estado) {
+  if (!(esAdmin() && tienePermiso('asistencia'))) return;
+  const r = { estado: estado, por: quienSoy(), t: new Date().toISOString() }, cambio = { t: r.t };
+  cambio['revAvisos.' + id] = r;
+  try { await window.fb.updateDoc('alumnoPortal', uid, cambio); }
+  catch (e) { console.error(e); toast('⚠ No se pudo guardar'); return; }
+  const d = state.portalAlumnos[uid]; d.revAvisos = Object.assign({}, d.revAvisos, { [id]: r }); d.t = r.t;
+  const al = state.alumnos.find(a => a.username === uid);
+  registrar('asistencia', (al ? al.name : uid) + ' · aviso de falta ' + (estado === 'justificada' ? 'justificado' : 'no justificado'), al ? al.name : uid);
+  toast(estado === 'justificada' ? '✓ Justificada: al pasar lista aparecerá como F. Just.' : 'Marcada como no justificada');
+  pintarAvisosEquipo();
+}
+function comprobantesPendientes() {
+  const out = [], P = state.portalAlumnos || {};
+  Object.keys(P).forEach(function(uid){
+    const al = state.alumnos.find(a => a.username === uid); if (!al) return;
+    (P[uid].comprobantes || []).forEach(c => { if (!revisionDe(P[uid], 'revComprobantes', c.id)) out.push(Object.assign({ uid: uid, al: al }, c)); });
+  });
+  return out.sort((a, b) => (a.t || '').localeCompare(b.t || ''));
+}
+function pintarComprobantesEquipo() {
+  const card = document.getElementById('comprobantes-card'); if (!card) return;
+  const lista = tienePermiso('pagos') ? comprobantesPendientes() : [];
+  card.style.display = lista.length ? '' : 'none';
+  document.getElementById('comprobantes-lista').innerHTML = lista.map(function(c){
+    const link = ENLACE_COMPROBANTE.test(c.url || '') ? '<a class="btn btn-ghost" style="padding:5px 10px;font-size:12px" href="' + escP(c.url) + '" target="_blank" rel="noopener noreferrer">Ver comprobante</a>' : '';
+    return '<div class="aus-fila"><div><b>' + escP(c.al.name) + '</b><span>' + escP(c.concepto) + ' · $' + dinero(c.monto) + ' · enviado el ' + formatDate(String(c.t).slice(0, 10)) + '</span></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' + link +
+      '<button type="button" class="btn btn-navy" style="padding:5px 10px;font-size:12px" onclick="revisarComprobante(\'' + c.uid + '\',\'' + c.id + '\',\'aprobado\')">Aprobar</button>' +
+      '<button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="revisarComprobante(\'' + c.uid + '\',\'' + c.id + '\',\'rechazado\')">Rechazar</button></div></div>';
+  }).join('');
+}
+async function revisarComprobante(uid, id, estado) {
+  if (!tienePermiso('pagos') || !puedeEscribir()) return;
+  const d = (state.portalAlumnos || {})[uid]; const c = d && (d.comprobantes || []).find(x => x.id === id); if (!c) return;
+  const al = state.alumnos.find(a => a.username === uid);
+  let nota = '';
+  if (estado === 'rechazado') { nota = prompt('¿Por qué lo rechazas? El alumno verá este motivo.', 'El link no abre o el monto no coincide.'); if (nota === null) return; }
+  const r = { estado: estado, por: quienSoy(), t: new Date().toISOString(), nota: String(nota || '').slice(0, 200) }, cambio = { t: r.t };
+  cambio['revComprobantes.' + id] = r;
+  try { await window.fb.updateDoc('alumnoPortal', uid, cambio); }
+  catch (e) { console.error(e); toast('⚠ No se pudo guardar'); return; }
+  d.revComprobantes = Object.assign({}, d.revComprobantes, { [id]: r }); d.t = r.t;
+  registrar('pagos', (al ? al.name : uid) + ' · comprobante ' + estado + ' (' + c.concepto + ', $' + dinero(c.monto) + ')', al ? al.name : uid);
+  if (estado === 'aprobado' && al) {
+    const p = getPagos(al);
+    if (c.clave === 'unico' && !p.unico) await togglePagoUnico(uid);
+    else if (c.clave === 'mat' && !p.mat) await togglePago(uid, 'mat');
+    else if (getMeses(al.sede).some(m => m.k === c.clave)) { if (!p.m[c.clave]) await togglePago(uid, c.clave); else toast('✓ Aprobado. Esa cuota ya estaba pagada.'); }
+    else toast('✓ Aprobado. Registra el ' + (c.clave === 'pagare' ? 'abono en Pagarés' : 'cobro en Multas') + '.');
+  } else toast('Comprobante rechazado');
+  pintarComprobantesEquipo();
+}
+// Opiniones: solo administración, y solo al pedirlas (no se leen al entrar).
+async function cargarOpiniones() {
+  if (!esAdmin()) return;
+  const box = document.getElementById('opiniones-lista');
+  box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Cargando…</p>';
+  let cache = null; try { cache = JSON.parse(localStorage.getItem('electi_op_' + state.user.username) || 'null'); } catch (e) {}
+  const docs = (cache && cache.docs) || {};
+  try {
+    const nuevos = await window.fb.getDocsDesde('opiniones', 't', (cache && cache.ultima) || '2000');
+    (nuevos || []).forEach(d => { const id = d._id; docs[id] = d.items || []; docs['__t_' + id] = d.t || ''; });
+  } catch (e) { console.error(e); box.innerHTML = '<p style="font-size:13px;color:var(--gray)">No se pudieron cargar.</p>'; return; }
+  const ultima = Object.keys(docs).filter(k => k.indexOf('__t_') === 0).reduce((m, k) => docs[k] > m ? docs[k] : m, '');
+  try { localStorage.setItem('electi_op_' + state.user.username, JSON.stringify({ docs: docs, ultima: ultima })); } catch (e) {}
+  const por = {};
+  Object.keys(docs).filter(k => k.indexOf('__t_') !== 0).forEach(uid => (docs[uid] || []).forEach(o => { (por[o.id] = por[o.id] || []).push(o); }));
+  const ks = Object.keys(por).sort((a, b) => (b.split('_')[1] || '').localeCompare(a.split('_')[1] || ''));
+  const prom = (xs, q) => (xs.reduce((v, o) => v + (Number(o[q]) || 0), 0) / xs.length).toFixed(1);
+  box.innerHTML = ks.length ? '<div class="tabla-wrap"><table><thead><tr><th>Sesión</th><th>Respuestas</th><th>General</th><th>Facilitador</th><th>Útil para el proyecto</th></tr></thead><tbody>' +
+    ks.map(k => { const xs = por[k], [t, f] = k.split('_'); const txts = xs.filter(o => o.txt).map(o => '<li>' + escP(o.txt) + '</li>').join('');
+      return '<tr><td><b>' + escP(TIPO_CORTO[t] || t) + '</b> · ' + formatDate(f) + (txts ? '<details style="margin-top:4px"><summary style="font-size:12px;color:var(--blue);cursor:pointer">Comentarios</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">' + txts + '</ul></details>' : '') +
+        '</td><td>' + xs.length + '</td><td>★ ' + prom(xs, 's1') + '</td><td>★ ' + prom(xs, 's2') + '</td><td>★ ' + prom(xs, 's3') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+    : '<p style="font-size:13px;color:var(--gray)">Todavía no hay respuestas.</p>';
+}
+// Proyecto en la ficha (una lectura al abrirlo)
+async function verProyectoAlumno(uid) {
+  const box = document.getElementById('ficha-proyecto'); if (!box) return;
+  box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Cargando…</p>';
+  let p = null; try { p = await window.fb.getDoc('proyectos', uid); } catch (e) { box.innerHTML = '<p style="font-size:13px;color:var(--gray)">No se pudo cargar.</p>'; return; }
+  box.innerHTML = htmlProyecto(p || {}, false) + (p && p.nombre ?
+    '<textarea id="pr-com" rows="2" maxlength="400" placeholder="Escribe un comentario para el alumno" style="width:100%;box-sizing:border-box;margin-top:10px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13.5px"></textarea>' +
+    '<button type="button" class="btn btn-navy" style="margin-top:8px" onclick="comentarProyecto(\'' + uid + '\')">Enviar comentario</button>' : '');
+  box.dataset.coms = JSON.stringify((p && p.comentarios) || []);
+}
+async function comentarProyecto(uid) {
+  const box = document.getElementById('ficha-proyecto'), txt = document.getElementById('pr-com').value.trim().slice(0, 400);
+  if (!txt) return;
+  const coms = JSON.parse(box.dataset.coms || '[]').concat([{ txt: txt, por: quienSoy(), t: new Date().toISOString() }]).slice(-60);
+  try { await window.fb.updateDoc('proyectos', uid, { comentarios: coms }); }
+  catch (e) { console.error(e); toast('⚠ No se pudo enviar'); return; }
+  toast('✓ Comentario enviado'); verProyectoAlumno(uid);
+}
+
 
 function construirBloques() {
   document.getElementById('al-blocks').innerHTML = BLOQUES_ALUMNO.map(function(b){
@@ -6961,6 +7457,7 @@ function renderAlumnoHome() {
   const me = state.alumnos.find(a => a.username === state.user.username) || state.user;
   construirBloques();
   pintarEnlaceClase();
+  try { pintarAvisosAlumno(); pintarCalendarioAlumno(); pintarComprobanteAlumno(); pintarProyectoAlumno(); } catch (e) { console.error(e); }
 
   const { P, T, FJ, FI, total, faltas, pct } = getAlumnoStats(state.user.username);
   const r = resumenPago(me);
@@ -7022,6 +7519,9 @@ function renderAlumnoHome() {
     b:'<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + waCoordinacion('Hola, soy ' + me.name + '. Quiero conversar sobre mis faltas en ELECTI.') + '">Escribir a coordinación</a>' });
   else if (total > 0 && faltas === 2) pend.push({ ico:'🗓', c:'az', t:'Estás en el límite de faltas',
     d:'Vas en 2 de 2. Cuidemos las próximas sesiones: una falta más abre una revisión de continuidad.', b:'' });
+  const encK = encuestaPendiente();
+  if (encK) pend.push({ ico:'⭐', c:'az', t:'¿Qué tal la sesión del ' + formatDate(encK.split('_')[1]) + '?',
+    d:'Tres preguntas, 30 segundos. Nos ayuda a mejorar cada sesión.', b:'<button class="btn btn-sky" onclick="abrirEncuesta(\'' + encK + '\')">Responder</button>' });
   const ePgP = estadoPagare(me);
   if (ePgP && ePgP.saldo > 0) pend.push({ ico:'📜', c:'am', t: ePgP.estado === 'vencido' ? 'Tu pagaré está vencido' : 'Tienes un pagaré activado',
     d:'$' + dinero(ePgP.saldo) + ' por pagar hasta el ' + formatDate(ePgP.vence) + '. Si necesitas un acuerdo de pago, escríbenos.',
@@ -9442,6 +9942,11 @@ function abrirFicha(uid) {
   if (!soyAdmin) h += '<div style="font-size:11.5px;color:var(--gray);padding-top:10px;line-height:1.5;">Los datos del representante y la información financiera solo están disponibles para coordinación.</div>';
   h += '</div>';
 
+  // Proyecto: se lee solo al pedirlo
+  if (state.user && state.user.role !== 'alumno') {
+    const q0 = String.fromCharCode(39);
+    h += '<div class="ficha-sec"><div class="ficha-sec-tit">🚀 Proyecto</div><div id="ficha-proyecto"><button class="btn btn-ghost" onclick="verProyectoAlumno(' + q0 + uid + q0 + ')">Ver proyecto y comentar</button></div></div>';
+  }
   // Acciones
   if (soyAdmin) {
     const q = String.fromCharCode(39);
@@ -10522,6 +11027,16 @@ else {
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 </script>
+<div class="modal-bg" id="modal-encuesta">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-title">¿Qué tal la sesión?</div>
+    <div id="enc-cuerpo"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-encuesta')">Ahora no</button>
+      <button class="btn btn-navy" onclick="enviarEncuesta()">Enviar</button>
+    </div>
+  </div>
+</div>
 <!-- APP INSTALABLE -->
 <div class="app-aviso" id="app-aviso" role="dialog" aria-label="Instalar la app">
   <img src="/portal/app-192.png" alt="">

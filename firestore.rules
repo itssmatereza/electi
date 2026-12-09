@@ -417,6 +417,77 @@ service cloud.firestore {
     }
 
 
+    // ═══════════════ PORTAL DEL ALUMNO ═══════════════
+    //
+    // alumnoPortal/{uid}: el alumno avisa atrasos y faltas, envía comprobantes
+    // y anota qué encuestas respondió. El equipo lo lee y solo agrega su
+    // revisión: revAvisos (con permiso de asistencia) o revComprobantes (con
+    // permiso de pagos). El alumno nunca toca esas revisiones.
+
+    function portalAlumnoValido(d) {
+      return d.keys().hasOnly(['avisos', 'comprobantes', 'encuestas', 't', 'revAvisos', 'revComprobantes'])
+        && d.t is string
+        && (!('avisos' in d) || (d.avisos is list && d.avisos.size() <= 80))
+        && (!('comprobantes' in d) || (d.comprobantes is list && d.comprobantes.size() <= 40))
+        && (!('encuestas' in d) || (d.encuestas is list && d.encuestas.size() <= 80));
+    }
+
+    match /alumnoPortal/{uid} {
+      allow get: if autenticado() && ((request.auth.uid == uid && activo()) || esEquipo());
+      allow list: if esEquipo();
+      allow create: if autenticado() && request.auth.uid == uid && activo()
+        && portalAlumnoValido(request.resource.data)
+        && !request.resource.data.keys().hasAny(['revAvisos', 'revComprobantes']);
+      allow update: if autenticado() && (
+          (request.auth.uid == uid && activo()
+            && portalAlumnoValido(request.resource.data)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['revAvisos', 'revComprobantes']))
+          || (esEquipo() && permiso('asistencia')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revAvisos', 't'])
+            && request.resource.data.revAvisos is map)
+          || (esEquipo() && permiso('pagos')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revComprobantes', 't'])
+            && request.resource.data.revComprobantes is map)
+        );
+      allow delete: if esDueno();
+    }
+
+    // opiniones/{uid}: la encuesta de 30 segundos después de cada sesión.
+    // El alumno escribe solo la suya; la lee únicamente administración.
+    match /opiniones/{uid} {
+      allow get: if autenticado() && ((request.auth.uid == uid && activo()) || esAdmin());
+      allow list: if esAdmin();
+      allow create, update: if autenticado() && request.auth.uid == uid && activo()
+        && request.resource.data.keys().hasOnly(['items', 't'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 80
+        && request.resource.data.t is string;
+      allow delete: if esDueno();
+    }
+
+    // proyectos/{uid}: el proyecto del alumno. Él escribe nombre, descripción,
+    // etapa y avances; el equipo solo agrega comentarios.
+    match /proyectos/{uid} {
+      allow get: if autenticado() && ((request.auth.uid == uid && activo()) || esEquipo());
+      allow list: if esEquipo();
+      allow create: if autenticado() && request.auth.uid == uid && activo()
+        && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'etapa', 'avances', 't'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+        && (!('avances' in request.resource.data) || (request.resource.data.avances is list && request.resource.data.avances.size() <= 60));
+      allow update: if autenticado() && (
+          (request.auth.uid == uid && activo()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'descripcion', 'etapa', 'avances', 't'])
+            && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+            && (!('avances' in request.resource.data) || (request.resource.data.avances is list && request.resource.data.avances.size() <= 60)))
+          || (esEquipo()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentarios'])
+            && request.resource.data.comentarios is list
+            && request.resource.data.comentarios.size() <= 60)
+        );
+      allow delete: if esDueno();
+    }
+
+
     // ═══════════════ MULTAS (documento antiguo) ═══════════════
     // Las multas ahora viven en pagos/{uid}. Este documento queda solo como
     // archivo de consulta para administración; nadie lo vuelve a escribir.

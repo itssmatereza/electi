@@ -376,6 +376,70 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.ok(await page.evaluate(()=>!document.getElementById('chart-cobranza')));
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('portal del alumno: avisos, calendario, comprobante, encuesta y proyecto',async()=>{
+      // Alumno con sesión hoy (sábado presencial o martes virtual según el día)
+      const DB=datos();DB.usuarios.dueno1={rol:'alumno',name:'Ana',sede:'UIO',beca:0,plan:'mensual',matricula:'normal',onboarding:{hecho:true},claveCambiada:true,email:'mate@x.com'};
+      DB.pagos.dueno1={m:{},mat:false};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{window.confirm=()=>true;});
+      // Bloques nuevos
+      const tit=await page.evaluate(()=>[...document.querySelectorAll('#al-blocks h4')].map(h=>h.textContent).join('|'));
+      assert.match(tit,/Avisar atraso o falta/);assert.match(tit,/Mi calendario/);assert.match(tit,/Mi proyecto/);
+      // Aviso de falta para la próxima sesión
+      const hayProx=await page.evaluate(()=>!!document.getElementById('av-ses'));
+      if(hayProx){
+        await page.evaluate(()=>{document.getElementById('av-motivo').value='Cita médica con el doctor';});
+        await page.evaluate(()=>avisarFalta());await page.waitForTimeout(100);
+        const ap=await page.evaluate(()=>__FAKE_DB.alumnoPortal.dueno1);
+        assert.equal(ap.avisos.length,1);assert.equal(ap.avisos[0].tipo,'falta');assert.ok(!('revAvisos' in ap));
+        assert.match(await page.evaluate(()=>document.getElementById('al-avisos').textContent),/En revisión/);
+        // Calendario con botón .ics
+        assert.match(await page.evaluate(()=>document.getElementById('al-calendario').textContent),/Agregar a mi calendario/);
+      }
+      // Comprobante: link inválido rechazado, válido guardado
+      await page.evaluate(()=>{document.querySelector('#al-comprobante details').open=true;document.getElementById('cp-url').value='hola';});
+      await page.evaluate(()=>enviarComprobante());
+      assert.match(await toast(page),/link completo/);
+      await page.evaluate(()=>{document.getElementById('cp-concepto').value='mat';document.getElementById('cp-url').value='https://drive.google.com/file/d/abc123/view';});
+      await page.evaluate(()=>enviarComprobante());await page.waitForTimeout(100);
+      const cps=await page.evaluate(()=>__FAKE_DB.alumnoPortal.dueno1.comprobantes);
+      assert.equal(cps.length,1);assert.equal(cps[0].clave,'mat');
+      // Proyecto
+      await page.evaluate(()=>pintarProyectoAlumno(true));await page.waitForTimeout(100);
+      await page.evaluate(()=>{document.getElementById('pr-nombre').value='UCulture';document.getElementById('pr-etapa').value='2';document.getElementById('pr-avance').value='Validamos con 20 estudiantes';});
+      await page.evaluate(()=>guardarProyecto());await page.waitForTimeout(100);
+      const pr=await page.evaluate(()=>__FAKE_DB.proyectos.dueno1);
+      assert.equal(pr.nombre,'UCulture');assert.equal(pr.etapa,2);assert.equal(pr.avances.length,1);
+      // Encuesta: sesión de ayer con presente
+      const k=await page.evaluate(()=>{const d=new Date(Date.now()-864e5);const k='sabado_'+fechaISO(d);state.asistencia[k]={dueno1:'P'};return k;});
+      assert.equal(await page.evaluate(()=>encuestaPendiente()),k);
+      await page.evaluate(k=>{abrirEncuesta(k);document.querySelectorAll('.enc-estrellas').forEach((g,i)=>marcarEstrella(g.children[3+(i%2)],4+(i%2)));},k);
+      await page.evaluate(()=>enviarEncuesta());await page.waitForTimeout(150);
+      const op=await page.evaluate(()=>__FAKE_DB.opiniones.dueno1);
+      assert.equal(op.items[0].id,k);assert.equal(op.items[0].s1,4);
+      assert.equal(await page.evaluate(()=>encuestaPendiente()),null);
+      assert.deepEqual(errores,[]);await page.close();
+      // Equipo: ve el comprobante, lo aprueba y la matrícula queda pagada; ve el aviso
+      const DB2=datos();
+      const hoy=new Date();const f=new Date(hoy.getTime()+2*864e5).toISOString().slice(0,10);
+      DB2.pagos.al1.mat=false;
+      DB2.alumnoPortal={al1:{t:new Date().toISOString(),comprobantes:[{id:'c1',clave:'mat',concepto:'Matrícula',monto:15,url:'https://drive.google.com/x/abc',t:new Date().toISOString()}],
+        avisos:[{id:'a1',tipo:'falta',fecha:f,sesion:'sabado',motivo:'Viaje familiar',t:new Date().toISOString()}]}};
+      const r2=await abrir(browser,DB2);
+      await r2.page.waitForFunction(()=>state.portalAlumnos&&state.portalAlumnos.al1,null,{timeout:5000});
+      await r2.page.evaluate(()=>navigate('pagos'));
+      assert.match(await r2.page.evaluate(()=>document.getElementById('comprobantes-lista').textContent),/Alumno 1/);
+      await r2.page.evaluate(()=>revisarComprobante('al1','c1','aprobado'));await r2.page.waitForTimeout(250);
+      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revComprobantes.c1.estado),'aprobado');
+      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.pagos.al1.mat),true);
+      await r2.page.evaluate(()=>navigate('asistencia'));
+      assert.match(await r2.page.evaluate(()=>document.getElementById('avisos-lista').textContent),/Viaje familiar/);
+      await r2.page.evaluate(()=>revisarAviso('al1','a1','justificada'));await r2.page.waitForTimeout(150);
+      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revAvisos.a1.estado),'justificada');
+      const ses=await r2.page.evaluate(f=>{const s={key:'sabado_'+f,tipo:'sabado',fecha:f,data:{}};aplicarAvisos(s);return s.data.al1;},f);
+      assert.equal(ses,'FJ');
+      assert.deepEqual(r2.errores,[]);await r2.page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});
