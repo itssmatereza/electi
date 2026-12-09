@@ -3,8 +3,8 @@
 //   Si no hay conexión se muestra la pantalla «Sin conexión» (sin internet
 //   el portal no puede hacer nada, porque los datos están en Firebase).
 // · No toca Firebase ni nada de otros dominios: los datos nunca se guardan aquí.
-const VERSION = 'electi-app-1';
-const BASE = ['/portal/offline.html', '/portal/app-192.png', '/portal/app-512.png'];
+const VERSION = 'electi-app-2';
+const BASE = ['/portal/offline.html', '/portal/app2-192.png', '/portal/app2-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

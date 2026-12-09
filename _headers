@@ -48,7 +48,7 @@
   Content-Type: application/manifest+json
   Cache-Control: public, max-age=3600
 
-/portal/app-*
+/portal/app2-*
   Cache-Control: public, max-age=604800
 
 # ══════════════════════════════════════════════════════════
