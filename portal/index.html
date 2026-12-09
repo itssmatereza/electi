@@ -1921,6 +1921,17 @@ tbody tr:hover td { background: var(--off); }
         </div>
       </div>
     <!-- Beneficios por referidos: administración -->
+    <!-- Pagarés: activar, abonar, condonar -->
+    <div class="card" id="pagares-card" style="margin-top:18px">
+      <div class="card-head"><div class="card-title">📜 Pagarés</div></div>
+      <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Los becados y los alumnos de ELECTI Nacional firman un pagaré por el valor de su beca. Es un respaldo: solo se cobra si lo activas por una causal del acuerdo. Al activarlo, el alumno lo ve en su cuenta con el saldo y la fecha límite (120 días). Las cuotas no cambian solas: si le retiras la beca, ajústala en su ficha.</p>
+      <div class="pf-grid" id="pagares-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px"></div>
+      <div id="pagares-activos" style="margin-bottom:14px"></div>
+      <label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">Alumno
+        <select id="pagare-alumno" onchange="verPagare()" style="display:block;width:100%;margin-top:7px;padding:10px;border:1px solid var(--border);border-radius:8px"><option value="">Selecciona un alumno con pagaré</option></select>
+      </label>
+      <div id="pagare-editor"></div>
+    </div>
     <div class="card" id="referidos-editor-card" style="margin-top:18px">
       <div class="card-head"><div class="card-title">🎁 Beneficios por referidos</div></div>
       <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Registra los nombres de quienes recomendó cada alumno y aplica un descuento a la matrícula o a meses concretos. Los descuentos se aplican después de su beca y no alteran pagos anteriores.</p>
@@ -4100,6 +4111,56 @@ function getPagos(al) {
   if (!state.pagos[al.username]) state.pagos[al.username] = { mat:false, m:{} };
   return state.pagos[al.username];
 }
+// ─── PAGARÉ ───
+// Los becados (y todo ELECTI Nacional) firman un pagaré por el valor de la
+// beca. Es un respaldo: solo se vuelve exigible si coordinación lo activa por
+// una causal del acuerdo. Se guarda en pagos/{uid}.pagare, que el alumno ya lee.
+// Activarlo no toca las cuotas: si la beca cambia, se ajusta a mano.
+const CAUSALES_PAGARE = {
+  faltas: 'Superó el límite de faltas sin justificación válida',
+  mora: 'Mora sostenida pese a los avisos formales',
+  sinRespuesta: 'Sin respuesta a comunicaciones oficiales por más de 14 días',
+  abandono: 'Abandono injustificado del programa',
+  convivencia: 'Afectaciones graves a la convivencia del grupo',
+  otra: 'Otra causal del acuerdo'
+};
+const PLAZO_PAGARE_DIAS = 120;
+// Mismo cálculo que el anexo del acuerdo: en Nacional, matrícula más todas las
+// cuotas; con beca, lo que el alumno deja de pagar en cuotas.
+function valorPagareCent(al) {
+  if (!al) return 0;
+  const cfg = getConfig(al.sede);
+  if (esNacional(al.sede)) return aCent(cfg.matricula) + aCent(cfg.cuotaBase) * cfg.numCuotas;
+  if (!((al.beca || 0) > 0)) return 0;
+  return (aCent(cfg.cuotaBase) - cuotaCent(al)) * cfg.numCuotas;
+}
+function pagareDe(al) {
+  const pg = al && state.pagos[al.username];
+  const x = pg && pg.pagare;
+  return x && x.activo && !x.anulado ? x : null;
+}
+function venceePagare(x) {
+  const d = new Date(x.fecha + 'T12:00:00');
+  d.setDate(d.getDate() + PLAZO_PAGARE_DIAS);
+  return fechaISO(d);
+}
+function estadoPagare(al) {
+  const x = pagareDe(al);
+  if (!x) return null;
+  const monto = aCent(x.monto), cond = aCent(x.condonado || 0);
+  const abon = (x.abonos || []).reduce(function(v, a){ return v + aCent(a.v); }, 0);
+  const saldo = Math.max(0, monto - cond - abon);
+  const vence = venceePagare(x);
+  const est = saldo === 0 ? 'saldado' : (fechaISO(new Date()) > vence ? 'vencido' : 'vigente');
+  return { x: x, monto: deCent(monto), condonado: deCent(cond), abonado: deCent(abon), saldo: deCent(saldo), vence: vence, estado: est };
+}
+function badgePagare(e) {
+  if (!e) return '';
+  return e.estado === 'saldado' ? '<span class="badge badge-green">Pagaré saldado</span>'
+       : e.estado === 'vencido' ? '<span class="badge badge-red">Pagaré vencido</span>'
+       : '<span class="badge badge-yellow">Pagaré activado</span>';
+}
+
 function estadoMes(al, mesObj) {
   const cuota=cuotaMesDe(al,mesObj.k);
   if (cuota===0) return 'exento';
@@ -4508,7 +4569,7 @@ function navigate(page) {
 
   if (page === 'dashboard') { renderDashboard(); cargarAdmisionesDash(); }
   if (page === 'historial') renderHistorial();
-  if (page === 'pagos') { renderPagos(); prepararBeneficioReferidos(); }
+  if (page === 'pagos') { renderPagos(); prepararBeneficioReferidos(); renderPagares(); }
   if (page === 'multas') renderMultas();
   if (page === 'config') renderConfig();
   if (page === 'equipo') renderEquipo();
@@ -6228,11 +6289,12 @@ function renderPagos() {
         }).join('');
       }
     }
-    const estado = a.suspendido
+    const ePg = estadoPagare(a);
+    const estado = (ePg ? badgePagare(ePg) + ' ' : '') + (a.suspendido
       ? '<span class="badge badge-red">⛔ Suspendido</span>'
       : r.mora ? '<span class="badge badge-red">En mora</span>'
       : (a.beca || 0) === 100 ? '<span class="badge badge-navy">Beca 100%</span>'
-      : '<span class="badge badge-green">Al día</span>';
+      : '<span class="badge badge-green">Al día</span>');
     const cantReferidos=(refBeneficio(a).personas||[]).length;
     return `<tr>
       <td><strong>${a.name}</strong><br><span style="font-size:11px;color:var(--gray);">${nombreSede(a.sede)} · ${a.plan === 'unico' ? 'Pago único' : 'Mensual'}</span>${cantReferidos ? '<br><span style="font-size:11px;color:var(--navy)">🎁 ' + cantReferidos + ' referido(s)</span>' : ''}</td>
@@ -6305,6 +6367,150 @@ async function guardarBeneficioReferidos(){
   if(!ok)p.referidos=anterior;
   btn.disabled=false;
   if(ok){renderPagos();verBeneficioReferidos();toast('Beneficio guardado');}
+}
+
+// ─── PAGARÉS: administración ───
+function alumnosConPagare() {
+  return state.alumnos.filter(a => valorPagareCent(a) > 0 || pagareDe(a))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+function renderPagares() {
+  if (!tienePermiso('pagos') || !document.getElementById('pagares-card')) return;
+  const lista = alumnosConPagare();
+  let respaldo = 0, nAct = 0, exig = 0, cobr = 0, venc = 0;
+  lista.forEach(function(a){
+    const e = estadoPagare(a);
+    if (e) { nAct++; exig += aCent(e.saldo); cobr += aCent(e.abonado); if (e.estado === 'vencido') venc += aCent(e.saldo); }
+    else respaldo += valorPagareCent(a);
+  });
+  const kpi = function(k, v, sub) { return '<div style="padding:12px;border:1px solid var(--border);border-radius:10px"><div style="font-size:11.5px;color:var(--gray)">' + k + '</div><div style="font-family:\'DM Mono\',monospace;font-size:18px;font-weight:700;margin-top:3px">' + v + '</div>' + (sub ? '<div style="font-size:11px;color:var(--gray);margin-top:2px">' + sub + '</div>' : '') + '</div>'; };
+  document.getElementById('pagares-resumen').innerHTML =
+    kpi('En respaldo', '$' + dinero(deCent(respaldo)), (lista.length - nAct) + ((lista.length - nAct) === 1 ? ' pagaré sin activar' : ' pagarés sin activar')) +
+    kpi('Activados', String(nAct), nAct ? 'Saldo exigible $' + dinero(deCent(exig)) : 'Ninguno') +
+    kpi('Cobrado', '$' + dinero(deCent(cobr)), 'Abonos registrados') +
+    kpi('Vencido', '$' + dinero(deCent(venc)), 'Pasó el plazo de ' + PLAZO_PAGARE_DIAS + ' días');
+  const act = lista.filter(a => pagareDe(a));
+  document.getElementById('pagares-activos').innerHTML = act.length
+    ? '<div class="tabla-wrap"><table><thead><tr><th>Alumno</th><th>Activado</th><th>Monto</th><th>Saldo</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' +
+      act.map(function(a){ const e = estadoPagare(a);
+        return '<tr style="cursor:pointer" onclick="elegirPagare(\'' + a.username + '\')"><td><strong>' + escP(a.name) + '</strong></td><td>' + formatDate(e.x.fecha) + '</td>' +
+          '<td style="font-family:\'DM Mono\',monospace">$' + dinero(e.monto) + '</td><td style="font-family:\'DM Mono\',monospace;font-weight:700">$' + dinero(e.saldo) + '</td>' +
+          '<td>' + formatDate(e.vence) + '</td><td>' + badgePagare(e) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>'
+    : '';
+  const sel = document.getElementById('pagare-alumno'), old = sel.value;
+  sel.replaceChildren(new Option('Selecciona un alumno con pagaré', ''));
+  lista.forEach(function(a){ sel.add(new Option(a.name + (pagareDe(a) ? ' · activado' : ''), a.username)); });
+  if (lista.some(a => a.username === old)) sel.value = old;
+  verPagare();
+}
+function elegirPagare(uid) { const sel = document.getElementById('pagare-alumno'); sel.value = uid; verPagare(); sel.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function verPagare() {
+  const box = document.getElementById('pagare-editor');
+  if (!box || !tienePermiso('pagos')) return;
+  const al = state.alumnos.find(a => a.username === document.getElementById('pagare-alumno').value);
+  if (!al) { box.innerHTML = ''; return; }
+  const inp = 'padding:9px;border:1px solid var(--border);border-radius:8px;width:100%';
+  const e = estadoPagare(al);
+  if (!e) {
+    const v = deCent(valorPagareCent(al));
+    const anterior = (state.pagos[al.username] || {}).pagare;
+    box.innerHTML = '<div style="font-size:13px;line-height:1.6;margin-bottom:12px">Pagaré firmado por <b>$' + dinero(v) + '</b> (' +
+      (esNacional(al.sede) ? 'ELECTI Nacional: matrícula y cuotas' : 'beca del ' + (al.beca || 0) + '% sobre las cuotas') + '). Estado: <b>en respaldo</b>, no se cobra.' +
+      (anterior && anterior.anulado ? '<br><span style="color:var(--gray)">Tuvo una activación anulada el ' + formatDate(String(anterior.anuladoT || '').slice(0, 10)) + '.</span>' : '') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">' +
+      '<label style="font-size:12px;font-weight:600">Causal<select id="pg-causal" style="' + inp + ';margin-top:5px">' +
+        Object.keys(CAUSALES_PAGARE).map(k => '<option value="' + k + '">' + CAUSALES_PAGARE[k] + '</option>').join('') + '</select></label>' +
+      '<label style="font-size:12px;font-weight:600">Fecha de activación<input type="date" id="pg-fecha" value="' + fechaISO(new Date()) + '" style="' + inp + ';margin-top:5px"></label>' +
+      '<label style="font-size:12px;font-weight:600">Monto exigible ($)<input type="number" id="pg-monto" min="0.01" step="0.01" value="' + dinero(v) + '" style="' + inp + ';margin-top:5px"></label></div>' +
+      '<label style="display:block;font-size:12px;font-weight:600;margin-top:10px">Nota (la ve el alumno)<textarea id="pg-nota" maxlength="300" rows="2" style="' + inp + ';margin-top:5px" placeholder="Ej.: Se comunicó por correo el 2 de diciembre."></textarea></label>' +
+      '<button class="btn btn-navy" style="margin-top:12px" onclick="activarPagare()">Activar pagaré</button>';
+    return;
+  }
+  const x = e.x;
+  box.innerHTML = '<div style="padding:12px;border:1px solid var(--border);border-radius:10px;font-size:13px;line-height:1.7;margin-bottom:12px">' +
+    badgePagare(e) + '<br><b>Causal:</b> ' + escP(CAUSALES_PAGARE[x.causal] || x.causal) +
+    '<br><b>Activado:</b> ' + formatDate(x.fecha) + (x.por ? ' por ' + escP(x.por) : '') + ' · <b>vence</b> ' + formatDate(e.vence) +
+    (x.nota ? '<br><b>Nota:</b> ' + escP(x.nota) : '') +
+    '<br><b>Monto:</b> $' + dinero(e.monto) + (e.condonado ? ' · <b>condonado</b> $' + dinero(e.condonado) : '') + ' · <b>abonado</b> $' + dinero(e.abonado) +
+    ' · <b>saldo</b> <span style="font-family:\'DM Mono\',monospace;font-weight:700">$' + dinero(e.saldo) + '</span></div>' +
+    ((x.abonos || []).length ? '<div style="font-size:12.5px;margin-bottom:12px">' + x.abonos.map(function(a, i){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)"><span>' + formatDate(a.f) + ' · $' + dinero(a.v) + (a.nota ? ' · ' + escP(a.nota) : '') + (a.por ? ' <span style="color:var(--gray)">(' + escP(a.por) + ')</span>' : '') + '</span>' +
+        '<a href="#" style="color:var(--red);font-size:12px" onclick="quitarAbonoPagare(' + i + ');return false;">Quitar</a></div>'; }).join('') + '</div>' : '') +
+    (e.saldo > 0 ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end">' +
+      '<label style="font-size:12px;font-weight:600">Abono ($)<input type="number" id="pg-abono" min="0.01" step="0.01" placeholder="' + dinero(e.saldo) + '" style="' + inp + ';margin-top:5px"></label>' +
+      '<label style="font-size:12px;font-weight:600">Fecha<input type="date" id="pg-abono-f" value="' + fechaISO(new Date()) + '" style="' + inp + ';margin-top:5px"></label>' +
+      '<label style="font-size:12px;font-weight:600">Detalle<input type="text" id="pg-abono-n" maxlength="120" placeholder="Transferencia, efectivo…" style="' + inp + ';margin-top:5px"></label>' +
+      '<button class="btn btn-navy" onclick="abonarPagare()">Registrar abono</button></div>' : '') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+      (e.saldo > 0 ? '<button class="btn btn-ghost" onclick="condonarPagare()">Condonar…</button>' : '') +
+      '<button class="btn btn-ghost" style="color:var(--red)" onclick="anularPagare()">Anular activación</button></div>';
+}
+function _pagareAlumno() {
+  if (!tienePermiso('pagos') || !puedeEscribir() || !_cargaCompleta) { toast('No se puede guardar'); return null; }
+  return state.alumnos.find(a => a.username === document.getElementById('pagare-alumno').value) || null;
+}
+async function _guardarPagare(al, nuevo, texto) {
+  const p = getPagos(al), antes = p.pagare === undefined ? undefined : JSON.parse(JSON.stringify(p.pagare));
+  p.pagare = nuevo;
+  const ok = await guardarDoc('pagos', al.username, p);
+  if (!ok) { if (antes === undefined) delete p.pagare; else p.pagare = antes; toast('⚠ No se pudo guardar'); return false; }
+  registrar('pagos', al.name + ' · ' + texto, al.name);
+  renderPagos(); renderPagares();
+  return true;
+}
+async function activarPagare() {
+  const al = _pagareAlumno(); if (!al) return;
+  if (pagareDe(al)) { toast('Ya está activado'); return; }
+  const causal = document.getElementById('pg-causal').value;
+  const fecha = document.getElementById('pg-fecha').value;
+  const monto = Math.round(Number(document.getElementById('pg-monto').value) * 100) / 100;
+  const nota = document.getElementById('pg-nota').value.trim().slice(0, 300);
+  if (!CAUSALES_PAGARE[causal]) { toast('Elige la causal'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha > fechaISO(new Date())) { toast('La fecha no puede ser futura'); return; }
+  if (!(monto > 0) || aCent(monto) > valorPagareCent(al)) { toast('El monto va de $0.01 hasta $' + dinero(deCent(valorPagareCent(al)))); return; }
+  if (!confirm('¿Activar el pagaré de ' + al.name + ' por $' + dinero(monto) + '?\n\nLo verá en su cuenta con fecha límite de pago a ' + PLAZO_PAGARE_DIAS + ' días. Sus cuotas no cambian solas.')) return;
+  const ok = await _guardarPagare(al, { activo: true, causal: causal, fecha: fecha, monto: monto, nota: nota, condonado: 0, abonos: [],
+    valorFirmado: deCent(valorPagareCent(al)), beca: al.beca || 0, por: quienSoy(), t: new Date().toISOString() },
+    'Pagaré activado por $' + dinero(monto) + ' (' + CAUSALES_PAGARE[causal] + ')');
+  if (ok) toast('✓ Pagaré activado');
+}
+async function abonarPagare() {
+  const al = _pagareAlumno(); if (!al) return;
+  const e = estadoPagare(al); if (!e) return;
+  const v = Math.round(Number(document.getElementById('pg-abono').value) * 100) / 100;
+  const f = document.getElementById('pg-abono-f').value;
+  if (!(v > 0) || aCent(v) > aCent(e.saldo)) { toast('El abono va de $0.01 hasta el saldo, $' + dinero(e.saldo)); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { toast('Elige la fecha del abono'); return; }
+  const x = JSON.parse(JSON.stringify(e.x));
+  x.abonos = (x.abonos || []).concat([{ v: v, f: f, nota: document.getElementById('pg-abono-n').value.trim().slice(0, 120), por: quienSoy(), t: new Date().toISOString() }]);
+  if (await _guardarPagare(al, x, 'Abono al pagaré $' + dinero(v))) toast('✓ Abono registrado');
+}
+async function quitarAbonoPagare(i) {
+  const al = _pagareAlumno(); if (!al) return;
+  const e = estadoPagare(al); if (!e || !e.x.abonos || !e.x.abonos[i]) return;
+  const a = e.x.abonos[i];
+  if (!confirm('¿Quitar el abono de $' + dinero(a.v) + ' del ' + formatDate(a.f) + '?')) return;
+  const x = JSON.parse(JSON.stringify(e.x)); x.abonos.splice(i, 1);
+  if (await _guardarPagare(al, x, 'Quitó un abono al pagaré de $' + dinero(a.v))) toast('Abono quitado');
+}
+async function condonarPagare() {
+  const al = _pagareAlumno(); if (!al) return;
+  const e = estadoPagare(al); if (!e) return;
+  const r = prompt('¿Cuánto condonas del saldo de $' + dinero(e.saldo) + '? Escribe ' + dinero(e.saldo) + ' para condonarlo todo.', dinero(e.saldo));
+  if (r === null) return;
+  const v = Math.round(Number(String(r).replace(',', '.')) * 100) / 100;
+  if (!(v > 0) || aCent(v) > aCent(e.saldo)) { toast('Va de $0.01 hasta $' + dinero(e.saldo)); return; }
+  const x = JSON.parse(JSON.stringify(e.x)); x.condonado = deCent(aCent(x.condonado || 0) + aCent(v));
+  x.condonaciones = (x.condonaciones || []).concat([{ v: v, por: quienSoy(), t: new Date().toISOString() }]);
+  if (await _guardarPagare(al, x, 'Condonó $' + dinero(v) + ' del pagaré')) toast('✓ Condonación registrada');
+}
+async function anularPagare() {
+  const al = _pagareAlumno(); if (!al) return;
+  const e = estadoPagare(al); if (!e) return;
+  if (!confirm('¿Anular la activación del pagaré de ' + al.name + '?\n\nVuelve a quedar en respaldo y desaparece de su cuenta. Úsalo si se activó por error o si coordinación decide mantener la beca.')) return;
+  const x = JSON.parse(JSON.stringify(e.x)); x.activo = false; x.anulado = true; x.anuladoPor = quienSoy(); x.anuladoT = new Date().toISOString();
+  if (await _guardarPagare(al, x, 'Anuló la activación del pagaré')) toast('Activación anulada');
 }
 
 // El selector cambia de forma segun la configuracion: si los dos bloques
@@ -6656,6 +6862,10 @@ function renderAlumnoHome() {
     b:'<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + waCoordinacion('Hola, soy ' + me.name + '. Quiero conversar sobre mis faltas en ELECTI.') + '">Escribir a coordinación</a>' });
   else if (total > 0 && faltas === 2) pend.push({ ico:'🗓', c:'az', t:'Estás en el límite de faltas',
     d:'Vas en 2 de 2. Cuidemos las próximas sesiones: una falta más abre una revisión de continuidad.', b:'' });
+  const ePgP = estadoPagare(me);
+  if (ePgP && ePgP.saldo > 0) pend.push({ ico:'📜', c:'am', t: ePgP.estado === 'vencido' ? 'Tu pagaré está vencido' : 'Tienes un pagaré activado',
+    d:'$' + dinero(ePgP.saldo) + ' por pagar hasta el ' + formatDate(ePgP.vence) + '. Si necesitas un acuerdo de pago, escríbenos.',
+    b:'<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + waCoordinacion('Hola, soy ' + me.name + '. Quiero conversar sobre mi pagaré de ELECTI.') + '">Escribir a coordinación</a>' });
   if (vencido > 0) pend.push({ ico:'💳', c:'am', t:'Tienes un pago vencido',
     d:'$' + dinero(vencido) + ' por regularizar. Si necesitas un acuerdo de pago, escríbenos.',
     b:'<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + waCoordinacion('Hola, soy ' + me.name + '. Quiero regularizar mi pago de ELECTI.') + '">Escribir a coordinación</a>' });
@@ -6720,6 +6930,21 @@ function renderAlumnoHome() {
     });
     pagosHTML += '<details class="al-det"><summary>Multas por atraso (' + misMultas.length + ')</summary>' +
       '<div style="font-size:11.5px;color:var(--gray);line-height:1.55;margin-bottom:4px;">Van al fondo de convivencia de tu generación.</div>' + mh + '</details>';
+  }
+  const ePg = estadoPagare(me);
+  if (ePg) {
+    const xg = ePg.x;
+    const cab = ePg.estado === 'saldado'
+      ? '<b>📜 Pagaré saldado</b><br>Tu pagaré por el valor de la beca quedó cubierto. Gracias.'
+      : '<b>📜 Pagaré activado</b><br>Coordinación activó tu pagaré el ' + formatDate(xg.fecha) + ': ' + escP(CAUSALES_PAGARE[xg.causal] || '') + '.' +
+        (xg.nota ? ' ' + escP(xg.nota) : '') +
+        '<div style="display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px"><span>Saldo por pagar</span><b style="font-family:\'DM Mono\',monospace">$' + dinero(ePg.saldo) + '</b></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--gray)"><span>Fecha límite</span><span>' + formatDate(ePg.vence) + '</span></div>' +
+        (ePg.abonado || ePg.condonado ? '<div style="font-size:12px;color:var(--gray);margin-top:4px">Monto $' + dinero(ePg.monto) + (ePg.abonado ? ' · abonado $' + dinero(ePg.abonado) : '') + (ePg.condonado ? ' · condonado $' + dinero(ePg.condonado) : '') + '</div>' : '') +
+        (esNacional(me.sede) ? '' : '<div style="font-size:12px;color:var(--gray);margin-top:6px">Tu beca quedó retirada. Si sigues en el programa, coordinación te confirma las cuotas de los meses restantes.</div>');
+    const borde = ePg.estado === 'vencido' ? 'var(--red)' : ePg.estado === 'saldado' ? 'var(--border)' : '#f2c94c';
+    if (r.total === 0 && ePg.estado !== 'saldado') pagosHTML = '';
+    pagosHTML = '<div style="padding:12px;margin-bottom:10px;border:1.5px solid ' + borde + ';border-radius:10px;font-size:12.5px;line-height:1.6">' + cab + '</div>' + pagosHTML;
   }
   const benef=refBeneficio(me);
   if(refPct(me,'mat')||Object.values(benef.meses||{}).some(v=>Number(v)>0)){
@@ -9044,6 +9269,11 @@ function abrirFicha(uid) {
     h += dato('Correo representante', a.repCorreo);
     h += dato('Cédula representante', a.repCedula);
     h += dato('Matrícula', a.matricula === 'exenta' ? 'Exenta' : '$' + dinero(getConfig().matricula));
+    if (tienePermiso('pagos') && (valorPagareCent(a) > 0 || pagareDe(a))) {
+      const eF = estadoPagare(a);
+      h += dato('Pagaré', eF ? badgePagare(eF) + ' saldo $' + dinero(eF.saldo) + ' · vence ' + formatDate(eF.vence)
+                             : 'En respaldo · $' + dinero(deCent(valorPagareCent(a))));
+    }
     h += dato('Acuerdo firmado', a.acuerdoUrl
       ? '<a href="' + a.acuerdoUrl + '" target="_blank" style="color:var(--blue);font-weight:600;">Ver en Drive →</a>'
       : '<span class="badge badge-yellow">Pendiente</span>');

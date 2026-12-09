@@ -268,6 +268,45 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await page.evaluate(()=>document.getElementById('dash-enlace-clase').style.display),'none');
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('pagaré: activar, abonar, condonar y anular; el alumno lo ve en su cuenta',async()=>{
+      const DB=datos();DB.usuarios.al1.beca=50;
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>'5';navigate('pagos');});
+      const opciones=await page.evaluate(()=>[...document.querySelectorAll('#pagare-alumno option')].map(o=>o.value));
+      assert.ok(opciones.includes('al1'));assert.ok(!opciones.includes('al2'));
+      const esperado=await page.evaluate(()=>{const a=state.alumnos.find(x=>x.username==='al1');return deCent(valorPagareCent(a));});
+      assert.ok(esperado>0);
+      await page.evaluate(()=>{document.getElementById('pagare-alumno').value='al1';verPagare();
+        document.getElementById('pg-causal').value='faltas';document.getElementById('pg-nota').value='Aviso enviado';});
+      await page.evaluate(()=>activarPagare());await page.waitForTimeout(150);
+      let pg=await page.evaluate(()=>__FAKE_DB.pagos.al1.pagare);
+      assert.equal(pg.activo,true);assert.equal(pg.monto,esperado);assert.equal(pg.causal,'faltas');
+      assert.ok(await page.evaluate(()=>__FAKE_DB.pagos.al1.m.c1===true),'no toca las cuotas');
+      assert.match(await page.evaluate(()=>document.getElementById('pagos-table').innerHTML),/Pagaré activado/);
+      await page.evaluate(()=>{document.getElementById('pg-abono').value='10';});
+      await page.evaluate(()=>abonarPagare());await page.waitForTimeout(150);
+      await page.evaluate(()=>condonarPagare());await page.waitForTimeout(150);
+      const e=await page.evaluate(()=>estadoPagare(state.alumnos.find(x=>x.username==='al1')));
+      assert.equal(e.abonado,10);assert.equal(e.condonado,5);assert.equal(e.saldo,Math.round((esperado-15)*100)/100);
+      // No deja abonar más del saldo
+      await page.evaluate(s=>{document.getElementById('pg-abono').value=String(s+1);},e.saldo);
+      await page.evaluate(()=>abonarPagare());
+      assert.match(await toast(page),/hasta el saldo/);
+      assert.match(await page.evaluate(()=>document.getElementById('pagares-resumen').textContent),/Activados1/);
+      await page.evaluate(()=>anularPagare());await page.waitForTimeout(150);
+      pg=await page.evaluate(()=>__FAKE_DB.pagos.al1.pagare);
+      assert.equal(pg.anulado,true);assert.equal(pg.activo,false);
+      assert.equal(await page.evaluate(()=>estadoPagare(state.alumnos.find(x=>x.username==='al1'))),null);
+      assert.deepEqual(errores,[]);await page.close();
+      // Vista del alumno
+      const DB2=datos();DB2.usuarios.dueno1={rol:'alumno',name:'Ana',sede:'UIO',beca:100,onboarding:{hecho:true},claveCambiada:true,email:'mate@x.com'};
+      DB2.pagos.dueno1={m:{},mat:true,pagare:{activo:true,causal:'abandono',fecha:'2026-12-01',monto:300,condonado:0,abonos:[{v:50,f:'2026-12-05'}],nota:'Se notificó por correo'}};
+      const r2=await abrir(browser,DB2);
+      const h=await r2.page.evaluate(()=>document.getElementById('al-pagos').innerHTML);
+      assert.match(h,/Pagaré activado/);assert.match(h,/250\.00/);assert.ok(!/no tienes valores por pagar/.test(h));
+      assert.match(await r2.page.evaluate(()=>document.body.innerText),/Tienes un pagaré activado/);
+      assert.deepEqual(r2.errores,[]);await r2.page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});
