@@ -271,7 +271,7 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
     await test('pagaré: activar, abonar, condonar y anular; el alumno lo ve en su cuenta',async()=>{
       const DB=datos();DB.usuarios.al1.beca=50;
       const {page,errores}=await abrir(browser,DB);
-      await page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>'5';navigate('pagos');});
+      await page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>'5';navigate('pagares');});
       const opciones=await page.evaluate(()=>[...document.querySelectorAll('#pagare-alumno option')].map(o=>o.value));
       assert.ok(opciones.includes('al1'));assert.ok(!opciones.includes('al2'));
       const esperado=await page.evaluate(()=>{const a=state.alumnos.find(x=>x.username==='al1');return deCent(valorPagareCent(a));});
@@ -325,6 +325,41 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(r.valor,r.base/2*r.n,'el valor firmado no cambia al quitar la beca');
       assert.match(r.tabla,/Pagarés activados/);
       assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('menú por áreas: secciones, pestañas e inscripciones pendientes',async()=>{
+      const DB=datos();DB.usuarios.al2.onboarding={hecho:false};DB.pagos.al3.mat=false;
+      const {page,errores}=await abrir(browser,DB);
+      const secciones=await page.evaluate(()=>[...document.querySelectorAll('#sidebar-nav .nav-section')].map(x=>x.textContent));
+      assert.deepEqual(secciones,['Inicio','Programa','Finanzas','Admisiones','Administración']);
+      assert.ok(await page.evaluate(()=>!!document.getElementById('nav-respaldo')&&document.getElementById('btn-backup').style.display==='none'));
+      // Finanzas: pestañas y páginas separadas
+      await page.evaluate(()=>navigate('pagares'));
+      const tabs=await page.evaluate(()=>[...document.querySelectorAll('#page-pagares .area-tabs button')].map(b=>b.textContent));
+      assert.deepEqual(tabs,['Cobranza','Pagarés','Becas y referidos','Multas y fondo']);
+      assert.equal(await page.evaluate(()=>document.querySelector('#page-pagares .area-eyebrow').textContent),'Finanzas');
+      assert.ok(await page.evaluate(()=>document.getElementById('page-pagares').contains(document.getElementById('pagares-card'))));
+      assert.ok(await page.evaluate(()=>document.getElementById('page-becas').contains(document.getElementById('referidos-editor-card'))));
+      await page.evaluate(()=>document.querySelector('#page-pagares .area-tabs button').click());
+      assert.ok(await page.evaluate(()=>document.getElementById('page-pagos').classList.contains('active')));
+      // Cobranza: filtro de chips
+      await page.evaluate(()=>{_filtroCobro='todos';renderPagos();});
+      assert.match(await page.evaluate(()=>document.getElementById('pagos-chips').textContent),/Todos 6/);
+      // Inscripciones pendientes
+      await page.evaluate(()=>navigate('inscripciones'));
+      const tabla=await page.evaluate(()=>document.getElementById('insc-tabla').textContent);
+      assert.match(tabla,/Alumno 2/);assert.match(tabla,/Alumno 3/);
+      const soloCuenta=await page.evaluate(()=>{_filtroInsc='cuenta';renderInscripciones();return document.getElementById('insc-tabla').textContent;});
+      assert.match(soloCuenta,/Alumno 2/);assert.ok(!/Alumno 3/.test(soloCuenta));
+      const soloMat=await page.evaluate(()=>{_filtroInsc='matricula';renderInscripciones();return document.getElementById('insc-tabla').textContent;});
+      assert.match(soloMat,/Alumno 3/);assert.ok(!/Alumno 2/.test(soloMat));
+      assert.match(await page.evaluate(()=>document.getElementById('insc-stats').textContent),/Cuenta activada5 \/ 6/);
+      assert.deepEqual(errores,[]);await page.close();
+      // Profesor: sin Finanzas ni Administración
+      const DB2=datos();DB2.usuarios.dueno1={rol:'profesor',name:'Profe',claveCambiada:true,permisos:{}};
+      const r2=await abrir(browser,DB2);
+      const s2=await r2.page.evaluate(()=>[...document.querySelectorAll('#sidebar-nav .nav-section')].map(x=>x.textContent));
+      assert.deepEqual(s2,['Inicio','Programa']);
+      assert.deepEqual(r2.errores,[]);await r2.page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());

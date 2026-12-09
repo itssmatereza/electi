@@ -333,6 +333,15 @@ img, svg, table { max-width: 100%; }
 .page.active { display: block; }
 .page-title { font-size: 28px; font-weight: 800; color: var(--text); letter-spacing: -1px; margin-bottom: 4px; }
 .page-sub { font-size: 14px; color: var(--gray); margin-bottom: 32px; }
+.area-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
+.page-sub.con-tabs { margin-bottom: 18px; }
+.area-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
+.area-tabs button { background: none; border: none; border-bottom: 2.5px solid transparent; padding: 10px 14px; font: inherit; font-size: 14px; color: var(--gray); cursor: pointer; margin-bottom: -1px; }
+.area-tabs button:hover { color: var(--navy); }
+.area-tabs button.on { color: var(--navy); font-weight: 700; border-bottom-color: var(--blue); }
+.chips-filtro { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips-filtro button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--white); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.chips-filtro button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 
 .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
 .stat-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 20px 24px; }
@@ -1880,7 +1889,7 @@ tbody tr:hover td { background: var(--off); }
 
     <!-- PAGOS -->
     <div class="page" id="page-pagos">
-      <div class="page-title">Pagos y cuotas</div>
+      <div class="page-title">Cobranza</div>
       <div class="page-sub" id="pagos-sub">Clic en cada casilla para marcar pagado. Mora: cuota impaga después del día 5 del mes.</div>
       <div class="stats-row">
         <div class="stat-card"><div class="stat-card-label" id="pf-total-lbl">Facturable del ciclo</div><div class="stat-card-val" id="pf-total">$0</div></div>
@@ -1890,7 +1899,8 @@ tbody tr:hover td { background: var(--off); }
       </div>
       <div class="card">
         <div class="card-head">
-          <div class="card-title">Control de cobros</div>
+          <div class="card-title">Alumnos</div>
+          <div class="chips-filtro" id="pagos-chips"></div>
           <select id="pagos-sede" onchange="renderPagos()" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:'DM Sans',sans-serif;">
             <option value="ALL">Todas las modalidades</option>
             <option value="UIO">Solo Quito (presencial)</option>
@@ -1912,7 +1922,7 @@ tbody tr:hover td { background: var(--off); }
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">Cobranza por mes</div></div>
+        <div class="card-head"><div class="card-title">Por concepto</div></div>
         <div class="tabla-wrap">
           <table>
           <thead><tr><th>Concepto</th><th>Esperado</th><th>Cobrado</th><th>Pendiente</th><th>Avance</th></tr></thead>
@@ -1920,10 +1930,15 @@ tbody tr:hover td { background: var(--off); }
           </table>
         </div>
       </div>
-    <!-- Beneficios por referidos: administración -->
-    <!-- Pagarés: activar, abonar, condonar -->
-    <div class="card" id="pagares-card" style="margin-top:18px">
-      <div class="card-head"><div class="card-title">📜 Pagarés</div></div>
+    </div>
+
+    <!-- FINANZAS · PAGARÉS -->
+    <div class="page" id="page-pagares">
+      <div class="page-title">Pagarés</div>
+      <div class="page-sub">Respaldo de las becas. Solo se cobra lo que actives por una causal del acuerdo.</div>
+        <!-- Pagarés: activar, abonar, condonar -->
+    <div class="card" id="pagares-card">
+      <div class="card-head"><div class="card-title">Activar y dar seguimiento</div></div>
       <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Los becados y los alumnos de ELECTI Nacional firman un pagaré por el valor de su beca. Es un respaldo: solo se cobra si lo activas por una causal del acuerdo. Al activarlo, el alumno lo ve en su cuenta con el saldo y la fecha límite (120 días). Las cuotas no cambian solas: si le retiras la beca, ajústala en su ficha. El cambio solo afecta las cuotas que vencen desde la fecha de activación; las anteriores conservan la beca firmada.</p>
       <div class="pf-grid" id="pagares-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px"></div>
       <div id="pagares-activos" style="margin-bottom:14px"></div>
@@ -1932,7 +1947,13 @@ tbody tr:hover td { background: var(--off); }
       </label>
       <div id="pagare-editor"></div>
     </div>
-    <div class="card" id="referidos-editor-card" style="margin-top:18px">
+    </div>
+
+    <!-- FINANZAS · BECAS Y REFERIDOS -->
+    <div class="page" id="page-becas">
+      <div class="page-title">Becas y referidos</div>
+      <div class="page-sub">Descuentos por recomendar a otros estudiantes. La beca de cada alumno se cambia en su ficha.</div>
+    <div class="card" id="referidos-editor-card">
       <div class="card-head"><div class="card-title">🎁 Beneficios por referidos</div></div>
       <p style="font-size:13px;color:var(--gray);line-height:1.6;margin-bottom:14px">Registra los nombres de quienes recomendó cada alumno y aplica un descuento a la matrícula o a meses concretos. Los descuentos se aplican después de su beca y no alteran pagos anteriores.</p>
       <label style="display:block;margin-bottom:10px;font-size:13px;font-weight:600">Estudiante que recibe el beneficio
@@ -1955,7 +1976,20 @@ tbody tr:hover td { background: var(--off); }
         <button type="button" class="btn btn-navy" id="ref-guardar" onclick="guardarBeneficioReferidos()">Guardar beneficio por referidos</button>
       </div>
     </div>
+    </div>
 
+    <!-- ADMISIONES · INSCRIPCIONES PENDIENTES -->
+    <div class="page" id="page-inscripciones">
+      <div class="page-title">Inscripciones pendientes</div>
+      <div class="page-sub">Lo que le falta a cada alumno para quedar inscrito por completo: cuenta, acuerdo y matrícula.</div>
+      <div class="stats-row" id="insc-stats"></div>
+      <div class="card">
+        <div class="card-head"><div class="card-title" id="insc-titulo">Alumnos con pendientes</div><div class="chips-filtro" id="insc-chips"></div></div>
+        <div class="tabla-wrap"><table>
+          <thead><tr><th>Alumno</th><th>Cuenta</th><th>Acuerdo</th><th>Matrícula</th><th>Siguiente paso</th></tr></thead>
+          <tbody id="insc-tabla"></tbody>
+        </table></div>
+      </div>
     </div>
 
     <!-- MULTAS -->
@@ -4023,7 +4057,7 @@ function permisoPerfil(user,k){
 }
 function tienePermiso(k){return permisoPerfil(state.user,k);}
 function paginaAutorizada(p){
-  const areas={pagos:'pagos',postulaciones:'postulaciones',registro:'registro',
+  const areas={pagos:'pagos',pagares:'pagos',becas:'pagos',postulaciones:'postulaciones',registro:'registro',
     config:'config',equipo:'equipo',asistencia:'asistencia',historial:'asistencia',
     materiales:'materiales',anuncios:'anuncios',multas:'multas'};
   return !areas[p]||tienePermiso(areas[p]);
@@ -4448,7 +4482,7 @@ function launchApp() {
   document.getElementById('sidebar-uname').title = state.user.name || '';
   document.getElementById('sidebar-role').textContent = state.user.label ||
     (NOMBRE_ROL[state.user.role] || 'Alumno');
-  document.getElementById('btn-backup').style.display = esAdmin() ? 'block' : 'none';
+  document.getElementById('btn-backup').style.display = 'none';   // ahora está en Administración
   const bma = document.getElementById('btn-mi-acuerdo');
   if (bma) bma.style.display = (state.user.role === 'alumno' && !onboardingPendiente(state.user)) ? 'block' : 'none';
   buildNav();
@@ -4458,22 +4492,67 @@ function launchApp() {
 
 // ─── NAV ───
 const ADMIN_NAV = [
-  { section: 'General' },
+  { section: 'Inicio' },
   { id: 'dashboard', label: '▦ Dashboard' },
-  { section: 'Asistencia' },
-  { id: 'asistencia', label: '✓ Tomar asistencia' },
+  { section: 'Programa' },
+  { id: 'asistencia', label: '✓ Asistencia' },
   { id: 'historial', label: '≡ Historial' },
-  { section: 'Gestión' },
-  { id: 'pagos', label: '$ Pagos y cuotas' },
-  { id: 'multas', label: '⚖ Multas y fondo' },
   { id: 'alumnos', label: '👥 Alumnos' },
   { id: 'materiales', label: '📚 Materiales' },
   { id: 'anuncios', label: '🔔 Anuncios' },
-  { id: 'equipo', label: '👤 Equipo' },
-  { id: 'registro', label: '🕘 Registro de cambios' },
-  { id: 'config', label: '⚙ Configuración' },
+  { section: 'Finanzas' },
+  { id: 'pagos', label: '$ Cobranza' },
+  { id: 'pagares', label: '📜 Pagarés' },
+  { id: 'becas', label: '🎁 Becas y referidos' },
+  { id: 'multas', label: '⚖ Multas y fondo' },
+  { section: 'Admisiones' },
   { id: 'postulaciones', label: '📋 Lista de espera' },
+  { id: 'inscripciones', label: '🧾 Inscripciones pendientes' },
+  { section: 'Administración' },
+  { id: 'equipo', label: '👤 Equipo' },
+  { id: 'config', label: '⚙ Configuración' },
+  { id: 'registro', label: '🕘 Registro de cambios' },
+  { id: 'respaldo', label: '⬇ Respaldo de datos', fn: 'exportData()' },
 ];
+// Áreas del portal: cada página muestra arriba su área y pestañas con las
+// demás páginas de esa área a las que la cuenta tiene acceso.
+const AREAS_PORTAL = [
+  { nombre: 'Programa', pages: ['asistencia', 'historial', 'alumnos', 'materiales', 'anuncios'] },
+  { nombre: 'Finanzas', pages: ['pagos', 'pagares', 'becas', 'multas'] },
+  { nombre: 'Admisiones', pages: ['postulaciones', 'inscripciones'] },
+  { nombre: 'Administración', pages: ['equipo', 'config', 'registro'] },
+];
+const TITULO_TAB = { asistencia: 'Asistencia', historial: 'Historial', alumnos: 'Alumnos', materiales: 'Materiales', anuncios: 'Anuncios',
+  pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', multas: 'Multas y fondo',
+  postulaciones: 'Lista de espera', inscripciones: 'Inscripciones pendientes',
+  equipo: 'Equipo', config: 'Configuración', registro: 'Registro de cambios' };
+function paginaVisible(id) {
+  if (!paginaAutorizada(id)) return false;
+  if (id === 'multas' && !(esAdmin() && tienePermiso('multas'))) return false;
+  if (id === 'inscripciones' && !esAdmin()) return false;
+  if (state.user.role === 'profesor' && !['dashboard','asistencia','historial','alumnos','materiales','anuncios'].includes(id) && !tienePermiso(id)) return false;
+  return true;
+}
+function pintarCabeceraArea(page) {
+  const pg = document.getElementById('page-' + page);
+  if (!pg || state.user.role === 'alumno') return;
+  const area = AREAS_PORTAL.find(function(x){ return x.pages.indexOf(page) !== -1; });
+  let eb = pg.querySelector(':scope > .area-eyebrow'), tabs = pg.querySelector(':scope > .area-tabs');
+  if (!area) { if (eb) eb.remove(); if (tabs) tabs.remove(); return; }
+  const tit = pg.querySelector(':scope > .page-title'), sub = pg.querySelector(':scope > .page-sub');
+  if (!eb) { eb = document.createElement('div'); eb.className = 'area-eyebrow'; pg.insertBefore(eb, tit || pg.firstChild); }
+  eb.textContent = area.nombre;
+  const hermanas = area.pages.filter(paginaVisible);
+  if (hermanas.length < 2) { if (tabs) tabs.remove(); if (sub) sub.classList.remove('con-tabs'); return; }
+  if (!tabs) {
+    tabs = document.createElement('nav'); tabs.className = 'area-tabs'; tabs.setAttribute('aria-label', area.nombre);
+    const ref = sub || tit; if (ref && ref.nextSibling) pg.insertBefore(tabs, ref.nextSibling); else pg.appendChild(tabs);
+  }
+  if (sub) sub.classList.add('con-tabs');
+  tabs.innerHTML = hermanas.map(function(id){
+    return '<button type="button" class="' + (id === page ? 'on' : '') + '"' + (id === page ? ' aria-current="page"' : '') + ' onclick="navigate(\'' + id + '\')">' + TITULO_TAB[id] + '</button>';
+  }).join('');
+}
 const PROFE_NAV = [
   { section: 'General' },
   { id: 'dashboard', label: '▦ Dashboard' },
@@ -4515,9 +4594,10 @@ const BN_ICONS = {
 
 const BN_TITULOS = {
   dashboard: 'Dashboard', asistencia: 'Tomar asistencia', historial: 'Historial',
-  pagos: 'Pagos y cuotas', multas: 'Multas y fondo', alumnos: 'Alumnos',
+  pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', inscripciones: 'Inscripciones pendientes',
+  multas: 'Multas y fondo', alumnos: 'Alumnos',
   materiales: 'Materiales', anuncios: 'Anuncios', config: 'Configuración', equipo: 'Equipo', registro: 'Registro de cambios',
-  postulaciones: 'Postulaciones',
+  postulaciones: 'Lista de espera',
   'alumno-home': 'Inicio', 'alumno-materiales': 'Materiales',
   'alumno-anuncios': 'Anuncios', mensaje: 'Centro de ayuda',
 };
@@ -4542,16 +4622,23 @@ function buildBottomNav() {
 }
 
 function buildNav() {
-  const items = (state.user.role==='alumno'?ALUMNO_NAV:ADMIN_NAV)
-    .filter(item=>item.section || paginaAutorizada(item.id))
-    .filter(item=>state.user.role!=='profesor' || item.section ||
-      ['dashboard','asistencia','historial','alumnos','materiales','anuncios'].includes(item.id) ||
-      tienePermiso(item.id));
+  const esAl = state.user.role === 'alumno';
+  const items = (esAl ? ALUMNO_NAV : ADMIN_NAV).filter(function(item){
+    if (item.section) return true;
+    if (item.fn) return item.id === 'respaldo' ? esAdmin() : true;
+    return esAl ? paginaAutorizada(item.id) : paginaVisible(item.id);
+  });
+  // Una sección sin ninguna página visible no se muestra
+  const limpios = items.filter(function(item, i){
+    if (!item.section) return true;
+    const sig = items[i + 1];
+    return !!(sig && !sig.section);
+  });
   const nav = document.getElementById('sidebar-nav');
   nav.innerHTML = '';
-  items.forEach(item => {
+  limpios.forEach(item => {
     if (item.section) nav.innerHTML += `<div class="nav-section">${item.section}</div>`;
-    else nav.innerHTML += `<div class="nav-item" id="nav-${item.id}" onclick="navigate('${item.id}')">${item.label}</div>`;
+    else nav.innerHTML += `<div class="nav-item" id="nav-${item.id}" onclick="${item.fn || "navigate('" + item.id + "')"}">${item.label}</div>`;
   });
 }
 
@@ -4566,6 +4653,7 @@ function navigate(page) {
   }
   if (!paginaAutorizada(page)) { toast('No tienes acceso a esta sección'); return; }
   if(page==='multas' && !(esAdmin() && tienePermiso('multas'))){toast('No tienes permiso para ver las multas');return;}
+  if (page === 'inscripciones' && !esAdmin()) { toast('Sección de coordinación'); return; }
   // Alumnos: los profesores entran en modo consulta (sin datos financieros ni de representantes)
   if (page === 'alumnos' && miNivel() < NIVEL_ROL.profesor) { toast('Sección exclusiva del equipo'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -4576,6 +4664,7 @@ function navigate(page) {
   const bn = document.getElementById('bn-' + page);
   if (pg) pg.classList.add('active');
   if (nv) nv.classList.add('active');
+  pintarCabeceraArea(page);
   if (bn) bn.classList.add('active');
   const mtbTitle = document.getElementById('mtbTitle');
   if (mtbTitle) mtbTitle.textContent = BN_TITULOS[page] || 'Portal';
@@ -4585,7 +4674,10 @@ function navigate(page) {
 
   if (page === 'dashboard') { renderDashboard(); cargarAdmisionesDash(); }
   if (page === 'historial') renderHistorial();
-  if (page === 'pagos') { renderPagos(); prepararBeneficioReferidos(); renderPagares(); }
+  if (page === 'pagos') renderPagos();
+  if (page === 'pagares') renderPagares();
+  if (page === 'becas') prepararBeneficioReferidos();
+  if (page === 'inscripciones') renderInscripciones();
   if (page === 'multas') renderMultas();
   if (page === 'config') renderConfig();
   if (page === 'equipo') renderEquipo();
@@ -5376,9 +5468,9 @@ function pintarAdmisiones() {
   const activ = A.filter(a => !onboardingPendiente(Object.assign({ rol: 'alumno' }, a))).length;
   const acu = A.filter(a => a.acuerdoUrl && String(a.acuerdoUrl).trim()).length;
   const mat = tienePermiso('pagos') ? A.filter(a => { const pg = getPagos(a); return pg.mat || pg.unico || matriculaCent(a) === 0; }).length : A.length;
-  const prog = (lbl, v, t) => '<div class="adm-prog" onclick="navigate(\'alumnos\')" style="cursor:pointer"><div><span>' + lbl + '</span><b>' + v + ' / ' + t + '</b></div><i><em style="width:' + (t ? Math.round(v * 100 / t) : 0) + '%"></em></i></div>';
+  const prog = (lbl, v, t) => '<div class="adm-prog" onclick="navigate(\'inscripciones\')" style="cursor:pointer"><div><span>' + lbl + '</span><b>' + v + ' / ' + t + '</b></div><i><em style="width:' + (t ? Math.round(v * 100 / t) : 0) + '%"></em></i></div>';
   const arranque = (activ < A.length || acu < A.length || mat < A.length)
-    ? '<div class="card adm-card"><div class="card-head"><div class="card-title">Pendientes de inscripción</div></div>' +
+    ? '<div class="card adm-card"><div class="card-head"><div class="card-title">Pendientes de inscripción</div><button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="navigate(\'inscripciones\')">Ver detalle →</button></div>' +
       prog('Activaron su cuenta', activ, A.length) + prog('Acuerdo firmado subido', acu, A.length) +
       (tienePermiso('pagos') ? prog('Matrícula pagada', mat, A.length) : '') + '</div>'
     : '';
@@ -6198,6 +6290,7 @@ function filaMes(nombre, esp, cob) {
     <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-wrap" style="width:70px;"><div class="progress-bar" style="width:${pct}%"></div></div><span style="font-size:12px;font-family:'DM Mono',monospace;">${pct}%</span></div></td></tr>`;
 }
 
+let _filtroCobro = 'todos';
 function renderPagos() {
   if(!tienePermiso('pagos'))return;
   const tbody = document.getElementById('pagos-table');
@@ -6276,8 +6369,23 @@ function renderPagos() {
   if (pgEsp > 0) filas += filaMes('Pagarés activados', pgEsp, pgCob);
   document.getElementById('pagos-mes').innerHTML = filas;
 
-  if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="' + (resumen ? 7 : M.length + 6) + '" style="text-align:center;color:var(--gray);padding:32px;">No hay alumnos en esta vista.</td></tr>'; return; }
-  tbody.innerHTML = lista.map(a => {
+  const grupos = {
+    todos: { t: 'Todos', f: function(){ return true; } },
+    mora: { t: 'En mora', f: function(a){ return resumenPago(a).mora; } },
+    becados: { t: 'Con beca', f: function(a){ return (a.beca || 0) > 0 || esNacional(a.sede); } },
+    pagare: { t: 'Con pagaré activado', f: function(a){ return !!pagareDe(a); } },
+    suspendidos: { t: 'Suspendidos', f: function(a){ return !!a.suspendido; } }
+  };
+  if (!grupos[_filtroCobro]) _filtroCobro = 'todos';
+  const chips = document.getElementById('pagos-chips');
+  if (chips) chips.innerHTML = Object.keys(grupos).map(function(k){
+    const n = lista.filter(grupos[k].f).length;
+    if (!n && k !== 'todos' && k !== _filtroCobro) return '';
+    return '<button type="button" class="' + (k === _filtroCobro ? 'on' : '') + '" onclick="_filtroCobro=\'' + k + '\';renderPagos()">' + grupos[k].t + ' ' + n + '</button>';
+  }).join('');
+  const listaTabla = lista.filter(grupos[_filtroCobro].f);
+  if (listaTabla.length === 0) { tbody.innerHTML = '<tr><td colspan="' + (resumen ? 7 : M.length + 6) + '" style="text-align:center;color:var(--gray);padding:32px;">No hay alumnos en esta vista.</td></tr>'; return; }
+  tbody.innerHTML = listaTabla.map(a => {
     const r = resumenPago(a);
     const p = getPagos(a);
     let matChip, mesChips;
@@ -6388,6 +6496,63 @@ async function guardarBeneficioReferidos(){
   if(!ok)p.referidos=anterior;
   btn.disabled=false;
   if(ok){renderPagos();verBeneficioReferidos();toast('Beneficio guardado');}
+}
+
+// ─── ADMISIONES: inscripciones pendientes ───
+// Lo que le falta a cada alumno activo: cuenta activada, acuerdo firmado
+// (si la cuenta puede ver datos privados) y matrícula (si ve pagos).
+let _filtroInsc = 'todos';
+function estadoInscripcion(a) {
+  const verAcu = leePrivados(), verMat = tienePermiso('pagos');
+  const pg = getPagos(a);
+  return {
+    cuenta: !onboardingPendiente(Object.assign({ rol: 'alumno' }, a)),
+    acuerdo: verAcu ? !!(a.acuerdoUrl && String(a.acuerdoUrl).trim()) : null,
+    matricula: verMat ? !!(pg.mat || pg.unico || matriculaCent(a) === 0) : null
+  };
+}
+function renderInscripciones() {
+  if (!esAdmin()) return;
+  const A = state.alumnos.filter(a => !a.suspendido).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'es'));
+  const E = {}; A.forEach(a => { E[a.username] = estadoInscripcion(a); });
+  const falta = (a) => { const e = E[a.username]; return !e.cuenta || e.acuerdo === false || e.matricula === false; };
+  const n = (f) => A.filter(f).length, T = A.length;
+  const completos = T - n(falta);
+  const kpi = (lbl, v, sub, cls) => '<div class="stat-card"><div class="stat-card-label">' + lbl + '</div><div class="stat-card-val ' + (cls || '') + '">' + v + '</div>' + (sub ? '<div style="font-size:12px;color:var(--gray);margin-top:4px">' + sub + '</div>' : '') + '</div>';
+  const sinCuenta = n(a => !E[a.username].cuenta), sinAcu = n(a => E[a.username].acuerdo === false), sinMat = n(a => E[a.username].matricula === false);
+  document.getElementById('insc-stats').innerHTML =
+    kpi('Inscripción completa', completos + ' / ' + T, T ? Math.round(completos * 100 / T) + '% de la generación' : '', 'green') +
+    kpi('Cuenta activada', (T - sinCuenta) + ' / ' + T, sinCuenta ? sinCuenta + ' sin activar' : 'Todas activas') +
+    (leePrivados() ? kpi('Acuerdo firmado', (T - sinAcu) + ' / ' + T, sinAcu ? sinAcu + ' sin entregar' : 'Todos entregados') : kpi('Acuerdo firmado', '—', 'Tu cuenta no ve este dato')) +
+    (tienePermiso('pagos') ? kpi('Matrícula pagada', (T - sinMat) + ' / ' + T, sinMat ? sinMat + (sinMat === 1 ? ' pendiente' : ' pendientes') : 'Todas pagadas') : kpi('Matrícula pagada', '—', 'Tu cuenta no ve pagos'));
+  const filtros = {
+    todos: { t: 'Todos', f: falta },
+    cuenta: { t: 'Sin activar', f: a => !E[a.username].cuenta },
+    acuerdo: { t: 'Sin acuerdo', f: a => E[a.username].acuerdo === false },
+    matricula: { t: 'Sin matrícula', f: a => E[a.username].matricula === false }
+  };
+  if (!filtros[_filtroInsc]) _filtroInsc = 'todos';
+  document.getElementById('insc-chips').innerHTML = Object.keys(filtros).map(function(k){
+    const c = n(filtros[k].f);
+    if (k !== 'todos' && !c && k !== _filtroInsc) return '';
+    return '<button type="button" class="' + (k === _filtroInsc ? 'on' : '') + '" onclick="_filtroInsc=\'' + k + '\';renderInscripciones()">' + filtros[k].t + ' ' + c + '</button>';
+  }).join('');
+  const lista = A.filter(filtros[_filtroInsc].f);
+  document.getElementById('insc-titulo').textContent = 'Alumnos con pendientes · ' + n(falta);
+  const celda = (v, ok) => v === null ? '<span style="color:var(--gray)">—</span>' : v ? '<span class="badge badge-green">✓ ' + ok + '</span>' : '<span class="badge badge-yellow">Falta</span>';
+  document.getElementById('insc-tabla').innerHTML = lista.length ? lista.map(function(a){
+    const e = E[a.username];
+    const paso = !e.cuenta ? 'Ayudarle a activar su cuenta' : e.acuerdo === false ? 'Pedir el acuerdo firmado' : 'Registrar la matrícula';
+    const tel = String(a.telefono || '').replace(/[^0-9+]/g, '');
+    const wa = /^\+?[0-9]{9,15}$/.test(tel) ? 'https://wa.me/' + (tel[0] === '+' ? tel.slice(1) : (tel[0] === '0' ? '593' + tel.slice(1) : tel)) : '';
+    return '<tr><td><strong>' + escP(a.name) + '</strong><br><span style="font-size:11px;color:var(--gray)">' + escP(nombreSede(a.sede)) + '</span></td>' +
+      '<td>' + celda(e.cuenta, 'Activa') + '</td><td>' + celda(e.acuerdo, 'Firmado') + '</td><td>' + celda(e.matricula, 'Pagada') + '</td>' +
+      '<td><div style="font-size:12.5px;margin-bottom:6px">' + paso + '</div><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="abrirFicha(\'' + a.username + '\')">Ver ficha</button>' +
+        (wa ? '<a class="btn btn-ghost" style="padding:6px 10px;font-size:12px" target="_blank" rel="noopener" href="' + wa + '">WhatsApp</a>' : '') +
+        (!e.cuenta || e.matricula !== false ? '' : '<button type="button" class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="navigate(\'pagos\')">Ir a Cobranza</button>') +
+      '</div></td></tr>';
+  }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--gray);padding:32px;">' + (_filtroInsc === 'todos' ? '🎉 Todos los alumnos tienen la inscripción completa.' : 'Nadie en este filtro.') + '</td></tr>';
 }
 
 // ─── PAGARÉS: administración ───
