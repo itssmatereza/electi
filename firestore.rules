@@ -89,6 +89,15 @@ service cloud.firestore {
       return miNivel() >= 1;
     }
 
+    // Forma válida de alumnoPortal/{uid} (lo usa la regla de esa colección).
+    function portalAlumnoValido(d) {
+      return d.keys().hasOnly(['avisos', 'comprobantes', 'encuestas', 't', 'revAvisos', 'revComprobantes'])
+        && d.t is string
+        && (!('avisos' in d) || (d.avisos is list && d.avisos.size() <= 80))
+        && (!('comprobantes' in d) || (d.comprobantes is list && d.comprobantes.size() <= 40))
+        && (!('encuestas' in d) || (d.encuestas is list && d.encuestas.size() <= 80));
+    }
+
     function nivelActualUsuario(uid) {
       return exists(
         /databases/$(database)/documents/usuarios/$(uid)
@@ -424,13 +433,6 @@ service cloud.firestore {
     // revisión: revAvisos (con permiso de asistencia) o revComprobantes (con
     // permiso de pagos). El alumno nunca toca esas revisiones.
 
-    function portalAlumnoValido(d) {
-      return d.keys().hasOnly(['avisos', 'comprobantes', 'encuestas', 't', 'revAvisos', 'revComprobantes'])
-        && d.t is string
-        && (!('avisos' in d) || (d.avisos is list && d.avisos.size() <= 80))
-        && (!('comprobantes' in d) || (d.comprobantes is list && d.comprobantes.size() <= 40))
-        && (!('encuestas' in d) || (d.encuestas is list && d.encuestas.size() <= 80));
-    }
 
     match /alumnoPortal/{uid} {
       allow get: if autenticado() && ((request.auth.uid == uid && activo()) || esEquipo());
@@ -442,10 +444,10 @@ service cloud.firestore {
           (request.auth.uid == uid && activo()
             && portalAlumnoValido(request.resource.data)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['revAvisos', 'revComprobantes']))
-          || (esEquipo() && permiso('asistencia')
+          || (esAdmin() && permiso('asistencia')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revAvisos', 't'])
             && request.resource.data.revAvisos is map)
-          || (esEquipo() && permiso('pagos')
+          || (esAdmin() && permiso('pagos')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revComprobantes', 't'])
             && request.resource.data.revComprobantes is map)
         );

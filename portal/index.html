@@ -3948,7 +3948,7 @@ async function cargarDatosAlumno(uid, previa) {
     Promise.resolve(cfgPrevio),
     window.fb.getDoc('alumnoPortal', uid).catch(() => null),
   ]);
-  state.miPortal = miPortalD ? Object.assign({}, miPortalD, { _existe: true }) : {};
+  state.miPortal = miPortalD ? Object.assign(limpiarPortalDoc(miPortalD), { _existe: true }) : {};
   state.equipo = [];
   state.retirados = [];
   state.alumnos = perfil ? [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, priv ? limpiarId(priv) : {}, { username: uid })))))] : [];
@@ -4495,6 +4495,7 @@ async function vincularGoogle() {
 
 async function doLogout() {
   borrarPosCache();
+  try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf('electi_portal_') === 0 || k.indexOf('electi_op_') === 0) localStorage.removeItem(k); }); } catch (e) {}
   try { await window.fb.signOut(); } catch (e) {}
   state.user = null;
   document.getElementById('app').style.display = 'none';
@@ -7004,6 +7005,25 @@ const MALLA_ENTREGABLES = ['Contrato de aprendizaje firmado y diagnóstico inici
 const SEMANAS_CICLO = 24;
 const ENLACE_COMPROBANTE = /^https:\/\/[^\s"'<>]{6,500}$/;
 function idCorto() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+// Todo lo que escribe un alumno se valida al leerlo: solo pasan ids, fechas,
+// sesiones y números con forma conocida. Así nada de lo que un alumno guarde
+// puede colarse en un botón o en la pantalla del equipo.
+const ID_ITEM = /^[a-z0-9]{6,24}$/, FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/, CLAVE_SESION = /^(martes|sabado|jueves)_\d{4}-\d{2}-\d{2}$/;
+function fechaSegura(x) { const f = String(x || '').slice(0, 10); return FECHA_ISO.test(f) ? formatDate(f) : ''; }
+function textoSeguro(x, n) { return String(x == null ? '' : x).slice(0, n || 300); }
+function limpiarPortalDoc(d) {
+  d = d || {};
+  const avisos = (Array.isArray(d.avisos) ? d.avisos : []).filter(a => a && ID_ITEM.test(a.id) && (a.tipo === 'tarde' || a.tipo === 'falta') &&
+      FECHA_ISO.test(a.fecha) && Object.prototype.hasOwnProperty.call(TIPO_CORTO, a.sesion))
+    .map(a => ({ id: a.id, tipo: a.tipo, fecha: a.fecha, sesion: a.sesion, min: Math.min(120, Math.max(5, parseInt(a.min, 10) || 10)), motivo: textoSeguro(a.motivo, 300), t: textoSeguro(a.t, 30) }));
+  const comprobantes = (Array.isArray(d.comprobantes) ? d.comprobantes : []).filter(c => c && ID_ITEM.test(c.id) && /^[a-z0-9_]{1,24}$/.test(String(c.clave || '')))
+    .map(c => ({ id: c.id, clave: c.clave, concepto: textoSeguro(c.concepto, 60), monto: Math.max(0, Number(c.monto) || 0), url: ENLACE_COMPROBANTE.test(String(c.url || '')) ? c.url : '', t: textoSeguro(c.t, 30) }));
+  const encuestas = (Array.isArray(d.encuestas) ? d.encuestas : []).filter(k => CLAVE_SESION.test(String(k)));
+  const rev = function(m, estados){ const o = {}; Object.keys(m || {}).forEach(function(k){ const r = m[k];
+    if (ID_ITEM.test(k) && r && estados.indexOf(r.estado) !== -1) o[k] = { estado: r.estado, por: textoSeguro(r.por, 80), t: textoSeguro(r.t, 30), nota: textoSeguro(r.nota, 200) }; }); return o; };
+  return { avisos: avisos, comprobantes: comprobantes, encuestas: encuestas, t: textoSeguro(d.t, 30),
+    revAvisos: rev(d.revAvisos, ['justificada', 'no']), revComprobantes: rev(d.revComprobantes, ['aprobado', 'rechazado']) };
+}
 function semanaDe(sede, fecha) {
   const ini = inicioClases(sede), i0 = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate());
   const d = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
@@ -7034,7 +7054,7 @@ async function guardarMiPortal(cambios) {
   try {
     if (d._existe) await window.fb.updateDoc('alumnoPortal', uid, datos);
     else await window.fb.setDoc('alumnoPortal', uid, datos);
-    state.miPortal = Object.assign({}, d, datos, { _existe: true });
+    state.miPortal = Object.assign(limpiarPortalDoc(Object.assign({}, d, datos)), { _existe: true });
     return true;
   } catch (e) { console.error(e); toast('⚠ No se pudo enviar. Revisa tu conexión e intenta otra vez.'); return false; }
 }
@@ -7170,7 +7190,7 @@ function pintarComprobanteAlumno() {
       '<p style="font-size:12px;color:var(--gray);margin:0">Sube la foto de tu transferencia a Google Drive (o similar), compártela con «cualquiera con el enlace» y pega aquí el link.</p>' +
       '<button type="button" class="btn btn-navy" style="align-self:flex-start" onclick="enviarComprobante()">Enviar a coordinación</button></div></details>' : '') +
     (env.length ? '<div style="margin-top:8px">' + env.map(c => '<div class="al-cuota-row"><span style="font-size:12.5px">Comprobante · ' + escP(c.concepto) + ' · $' + dinero(c.monto) +
-      '<br><span style="color:var(--gray);font-size:11.5px">' + formatDate(String(c.t).slice(0, 10)) + '</span></span>' + est(c) + '</div>').join('') + '</div>' : '');
+      '<br><span style="color:var(--gray);font-size:11.5px">' + fechaSegura(c.t) + '</span></span>' + est(c) + '</div>').join('') + '</div>' : '');
   const sel = document.getElementById('cp-concepto');
   if (sel) sel.onchange = function(){ const o = sel.options[sel.selectedIndex]; document.getElementById('cp-monto').value = o.dataset.v; };
 }
@@ -7241,11 +7261,14 @@ async function pintarProyectoAlumno(cargar) {
 }
 function htmlProyecto(p, editable) {
   p = p || {};
+  p = { nombre: textoSeguro(p.nombre, 80), descripcion: textoSeguro(p.descripcion, 500), etapa: Math.min(5, Math.max(0, parseInt(p.etapa, 10) || 0)),
+    avances: (Array.isArray(p.avances) ? p.avances : []).map(a => ({ txt: textoSeguro(a && a.txt, 400), t: textoSeguro(a && a.t, 30) })),
+    comentarios: (Array.isArray(p.comentarios) ? p.comentarios : []).map(c => ({ txt: textoSeguro(c && c.txt, 400), por: textoSeguro(c && c.por, 80), t: textoSeguro(c && c.t, 30) })) };
   const etapa = Number(p.etapa) || 0;
   const inp = 'padding:9px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13.5px;width:100%;box-sizing:border-box';
   const pasos = '<ol class="pr-etapas">' + ETAPAS_PROYECTO.map((e, i) => '<li class="' + (i < etapa ? 'hecha' : i === etapa ? 'actual' : '') + '">' + escP(e) + '</li>').join('') + '</ol>';
-  const avances = (p.avances || []).slice().reverse().slice(0, 6).map(a => '<div class="al-cuota-row"><span style="font-size:12.5px">' + escP(a.txt) + '<br><span style="color:var(--gray);font-size:11px">' + formatDate(String(a.t).slice(0, 10)) + '</span></span></div>').join('');
-  const coms = (p.comentarios || []).slice().reverse().slice(0, 6).map(c => '<div class="pr-com"><b>' + escP(c.por || 'Mentor') + '</b> · <span>' + formatDate(String(c.t).slice(0, 10)) + '</span><div>' + escP(c.txt) + '</div></div>').join('');
+  const avances = (p.avances || []).slice().reverse().slice(0, 6).map(a => '<div class="al-cuota-row"><span style="font-size:12.5px">' + escP(a.txt) + '<br><span style="color:var(--gray);font-size:11px">' + fechaSegura(a.t) + '</span></span></div>').join('');
+  const coms = (p.comentarios || []).slice().reverse().slice(0, 6).map(c => '<div class="pr-com"><b>' + escP(c.por || 'Mentor') + '</b> · <span>' + fechaSegura(c.t) + '</span><div>' + escP(c.txt) + '</div></div>').join('');
   if (editable) return '<label style="font-size:12.5px;font-weight:600;display:block">Nombre del proyecto<input id="pr-nombre" maxlength="80" value="' + escP(p.nombre || '') + '" placeholder="Ej.: UCulture" style="' + inp + ';margin-top:4px"></label>' +
       '<label style="font-size:12.5px;font-weight:600;display:block;margin-top:8px">¿De qué se trata?<textarea id="pr-desc" rows="2" maxlength="500" style="' + inp + ';margin-top:4px">' + escP(p.descripcion || '') + '</textarea></label>' +
       '<div style="font-size:12.5px;font-weight:600;margin:12px 0 6px">¿En qué etapa vas?</div>' +
@@ -7283,10 +7306,11 @@ async function cargarPortalAlumnos(completo) {
   const docs = (cache && cache.docs) || {};
   try {
     const nuevos = await window.fb.getDocsDesde('alumnoPortal', 't', (cache && cache.ultima) || '2000');
-    (nuevos || []).forEach(function(d){ const id = d._id; const o = Object.assign({}, d); delete o._id; docs[id] = o; });
+    (nuevos || []).forEach(function(d){ docs[d._id] = limpiarPortalDoc(d); });
   } catch (e) { console.warn('alumnoPortal', e); if (!cache) return; }
   const ultima = Object.keys(docs).reduce((m, k) => (docs[k].t || '') > m ? docs[k].t : m, '');
   try { localStorage.setItem(clavePortalCache(), JSON.stringify({ docs: docs, ultima: ultima })); } catch (e) {}
+  Object.keys(docs).forEach(function(k){ docs[k] = limpiarPortalDoc(docs[k]); });   // el caché también se valida
   state.portalAlumnos = docs;
   pintarAvisosEquipo();
   const act = document.querySelector('.page.active');
@@ -7358,7 +7382,7 @@ function pintarComprobantesEquipo() {
   card.style.display = lista.length ? '' : 'none';
   document.getElementById('comprobantes-lista').innerHTML = lista.map(function(c){
     const link = ENLACE_COMPROBANTE.test(c.url || '') ? '<a class="btn btn-ghost" style="padding:5px 10px;font-size:12px" href="' + escP(c.url) + '" target="_blank" rel="noopener noreferrer">Ver comprobante</a>' : '';
-    return '<div class="aus-fila"><div><b>' + escP(c.al.name) + '</b><span>' + escP(c.concepto) + ' · $' + dinero(c.monto) + ' · enviado el ' + formatDate(String(c.t).slice(0, 10)) + '</span></div>' +
+    return '<div class="aus-fila"><div><b>' + escP(c.al.name) + '</b><span>' + escP(c.concepto) + ' · $' + dinero(c.monto) + ' · enviado el ' + fechaSegura(c.t) + '</span></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap">' + link +
       '<button type="button" class="btn btn-navy" style="padding:5px 10px;font-size:12px" onclick="revisarComprobante(\'' + c.uid + '\',\'' + c.id + '\',\'aprobado\')">Aprobar</button>' +
       '<button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="revisarComprobante(\'' + c.uid + '\',\'' + c.id + '\',\'rechazado\')">Rechazar</button></div></div>';
@@ -7399,7 +7423,10 @@ async function cargarOpiniones() {
   const ultima = Object.keys(docs).filter(k => k.indexOf('__t_') === 0).reduce((m, k) => docs[k] > m ? docs[k] : m, '');
   try { localStorage.setItem('electi_op_' + state.user.username, JSON.stringify({ docs: docs, ultima: ultima })); } catch (e) {}
   const por = {};
-  Object.keys(docs).filter(k => k.indexOf('__t_') !== 0).forEach(uid => (docs[uid] || []).forEach(o => { (por[o.id] = por[o.id] || []).push(o); }));
+  const nota = v => { const n = parseInt(v, 10); return n >= 1 && n <= 5 ? n : null; };
+  Object.keys(docs).filter(k => k.indexOf('__t_') !== 0).forEach(uid => (Array.isArray(docs[uid]) ? docs[uid] : []).forEach(o => {
+    if (!o || !CLAVE_SESION.test(String(o.id)) || !nota(o.s1) || !nota(o.s2) || !nota(o.s3)) return;
+    (por[o.id] = por[o.id] || []).push({ s1: nota(o.s1), s2: nota(o.s2), s3: nota(o.s3), txt: textoSeguro(o.txt, 400) }); }));
   const ks = Object.keys(por).sort((a, b) => (b.split('_')[1] || '').localeCompare(a.split('_')[1] || ''));
   const prom = (xs, q) => (xs.reduce((v, o) => v + (Number(o[q]) || 0), 0) / xs.length).toFixed(1);
   box.innerHTML = ks.length ? '<div class="tabla-wrap"><table><thead><tr><th>Sesión</th><th>Respuestas</th><th>General</th><th>Facilitador</th><th>Útil para el proyecto</th></tr></thead><tbody>' +

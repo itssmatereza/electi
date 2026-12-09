@@ -423,22 +423,42 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       const DB2=datos();
       const hoy=new Date();const f=new Date(hoy.getTime()+2*864e5).toISOString().slice(0,10);
       DB2.pagos.al1.mat=false;
-      DB2.alumnoPortal={al1:{t:new Date().toISOString(),comprobantes:[{id:'c1',clave:'mat',concepto:'Matrícula',monto:15,url:'https://drive.google.com/x/abc',t:new Date().toISOString()}],
-        avisos:[{id:'a1',tipo:'falta',fecha:f,sesion:'sabado',motivo:'Viaje familiar',t:new Date().toISOString()}]}};
+      DB2.alumnoPortal={al1:{t:new Date().toISOString(),comprobantes:[{id:'cmpr0001',clave:'mat',concepto:'Matrícula',monto:15,url:'https://drive.google.com/x/abc',t:new Date().toISOString()}],
+        avisos:[{id:'avis0001',tipo:'falta',fecha:f,sesion:'sabado',motivo:'Viaje familiar',t:new Date().toISOString()}]}};
       const r2=await abrir(browser,DB2);
       await r2.page.waitForFunction(()=>state.portalAlumnos&&state.portalAlumnos.al1,null,{timeout:5000});
       await r2.page.evaluate(()=>navigate('pagos'));
       assert.match(await r2.page.evaluate(()=>document.getElementById('comprobantes-lista').textContent),/Alumno 1/);
-      await r2.page.evaluate(()=>revisarComprobante('al1','c1','aprobado'));await r2.page.waitForTimeout(250);
-      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revComprobantes.c1.estado),'aprobado');
+      await r2.page.evaluate(()=>revisarComprobante('al1','cmpr0001','aprobado'));await r2.page.waitForTimeout(250);
+      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revComprobantes.cmpr0001.estado),'aprobado');
       assert.equal(await r2.page.evaluate(()=>__FAKE_DB.pagos.al1.mat),true);
       await r2.page.evaluate(()=>navigate('asistencia'));
       assert.match(await r2.page.evaluate(()=>document.getElementById('avisos-lista').textContent),/Viaje familiar/);
-      await r2.page.evaluate(()=>revisarAviso('al1','a1','justificada'));await r2.page.waitForTimeout(150);
-      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revAvisos.a1.estado),'justificada');
+      await r2.page.evaluate(()=>revisarAviso('al1','avis0001','justificada'));await r2.page.waitForTimeout(150);
+      assert.equal(await r2.page.evaluate(()=>__FAKE_DB.alumnoPortal.al1.revAvisos.avis0001.estado),'justificada');
       const ses=await r2.page.evaluate(f=>{const s={key:'sabado_'+f,tipo:'sabado',fecha:f,data:{}};aplicarAvisos(s);return s.data.al1;},f);
       assert.equal(ses,'FJ');
       assert.deepEqual(r2.errores,[]);await r2.page.close();
+    });
+    await test('seguridad: lo que escribe un alumno no puede inyectar nada en la pantalla del equipo',async()=>{
+      const DB=datos();const f=new Date(Date.now()+864e5).toISOString().slice(0,10);
+      DB.alumnoPortal={al1:{t:new Date().toISOString(),
+        avisos:[{id:"x');window.__pwn=1;//",tipo:'falta',fecha:f,sesion:'sabado',motivo:'a'},
+                {id:'bueno123',tipo:'tarde',fecha:f,sesion:'sabado',min:'<img src=x onerror="window.__pwn=2">',motivo:'"><script>window.__pwn=3</script>'},
+                {id:'malafecha1',tipo:'falta',fecha:'2026-12-1"><b>',sesion:'sabado',motivo:'x'}],
+        comprobantes:[{id:'cmp00001',clave:"mat',x",concepto:'X',monto:1,url:'javascript:alert(1)'},
+                      {id:'cmp00002',clave:'mat',concepto:'<b>Matrícula</b>',monto:'15',url:'https://ok.com/"onmouseover="x'}],
+        revAvisos:{bueno123:{estado:'justificada'}}}};
+      const {page,errores}=await abrir(browser,DB);
+      await page.waitForFunction(()=>state.portalAlumnos&&state.portalAlumnos.al1,null,{timeout:5000});
+      const d=await page.evaluate(()=>state.portalAlumnos.al1);
+      assert.deepEqual(d.avisos.map(a=>a.id),['bueno123']);assert.equal(d.avisos[0].min,10);
+      assert.deepEqual(d.comprobantes.map(c=>c.id),['cmp00002']);assert.equal(d.comprobantes[0].url,'');
+      await page.evaluate(()=>{navigate('asistencia');navigate('pagos');navigate('dashboard');});
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(()=>window.__pwn),undefined);
+      assert.equal(await page.evaluate(()=>document.querySelectorAll('#comprobantes-lista a').length),0,'sin link inválido');
+      assert.deepEqual(errores,[]);await page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
