@@ -878,7 +878,7 @@ tbody tr:hover td { background: var(--off); }
 }
 
 /* Acciones rápidas */
-.qa-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+.qa-row { display: grid; grid-template-columns: repeat(var(--qa-n, 5), 1fr); gap: 12px; margin-bottom: 20px; }
 .qa-btn {
   background: var(--white); border: 1px solid var(--border); border-radius: 14px;
   padding: 16px 12px; cursor: pointer; text-align: center; font-family: 'DM Sans', sans-serif;
@@ -1005,6 +1005,50 @@ tbody tr:hover td { background: var(--off); }
 .app-nota { font-size: 12.5px; color: var(--gray); background: var(--off); border-radius: 10px; padding: 10px 12px; margin-top: 4px; line-height: 1.45; }
 @media (display-mode: standalone) { .app-solo-web { display: none !important; } }
 @media (min-width: 901px) { .app-aviso { bottom: 24px; } }
+
+/* ══════════ Celular: que la app se sienta nativa ══════════ */
+html { -webkit-text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 900px) {
+  /* iPhone hace zoom al escribir en campos de menos de 16 px */
+  input, select, textarea { font-size: 16px !important; }
+  /* Atajos del inicio: una fila que se desliza, sin cortarse */
+  .qa-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin: 0 -14px 18px; padding: 2px 14px 6px; scrollbar-width: none; }
+  .qa-row::-webkit-scrollbar { display: none; }
+  .qa-row .qa-btn { flex: 0 0 31%; scroll-snap-align: start; min-height: 88px; }
+  /* Pestañas del área: una sola línea deslizable */
+  .area-tabs { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px 20px; padding: 0 14px; scrollbar-width: none; }
+  .area-tabs::-webkit-scrollbar { display: none; }
+  .area-tabs button { white-space: nowrap; padding: 12px 12px; flex: none; }
+  .chips-filtro { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; padding-bottom: 2px; }
+  .chips-filtro::-webkit-scrollbar { display: none; }
+  .chips-filtro button { flex: none; white-space: nowrap; min-height: 36px; }
+  /* Para hoy: el botón debajo del texto, a todo el ancho del texto */
+  .hoy-item { display: grid; grid-template-columns: 38px 1fr; column-gap: 12px; row-gap: 10px; align-items: start; }
+  .hoy-item .btn { grid-column: 2; justify-self: start; margin-left: 0; min-height: 40px; }
+  /* Pase de lista: cinco botones en una fila, fáciles de tocar */
+  .att-row { padding: 12px; grid-template-columns: minmax(0, 1fr) !important; }
+  .att-row > * { min-width: 0; }
+  .att-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .att-toggle .att-btn { padding: 10px 4px; font-size: 13px; min-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .att-toggle input[type="number"] { width: auto !important; min-height: 44px; }
+  .att-toggle label { grid-column: span 2; justify-content: flex-start; min-height: 44px; }
+  .att-toggle select { grid-column: 1 / -1; max-width: none !important; }
+  /* Botones y modales cómodos para el dedo */
+  .btn { min-height: 40px; }
+  .modal-bg { align-items: flex-end; padding: 0; }
+  .modal { border-radius: 20px 20px 0 0; max-width: none; max-height: 92vh; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .modal-actions { position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); background: var(--white); padding-top: 12px; }
+  .tabla-wrap { -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 480px) {
+  .cal-dia .cal-info { display: none; }
+  .cal-dia { min-height: 44px; }
+}
+/* App instalada: respeta la muesca y no rebota al llegar arriba */
+@media (display-mode: standalone) {
+  body { overscroll-behavior-y: none; }
+}
 
 /* Barra superior móvil — sólida, no flota sobre el contenido */
 .mobile-topbar {
@@ -4639,13 +4683,13 @@ const BN_ICONS = {
 };
 
 const BN_TITULOS = {
-  dashboard: 'Inicio', asistencia: 'Tomar asistencia', historial: 'Historial',
+  dashboard: 'Inicio', asistencia: 'Asistencia', historial: 'Historial',
   pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', inscripciones: 'Inscripciones pendientes',
   multas: 'Multas y fondo', alumnos: 'Alumnos',
   materiales: 'Materiales', anuncios: 'Anuncios', config: 'Configuración', equipo: 'Equipo', registro: 'Registro de cambios',
   postulaciones: 'Lista de espera',
   'alumno-home': 'Inicio', 'alumno-materiales': 'Materiales',
-  'alumno-anuncios': 'Anuncios', mensaje: 'Centro de ayuda',
+  'alumno-anuncios': 'Anuncios', mensaje: 'Ayuda',
 };
 
 const BN_SETS = {
@@ -6114,7 +6158,7 @@ function renderDashboard() {
   acciones.push({ ico:'📚', bg:'#F5F3FF', lbl:'Subir material', fn:"navigate('materiales');setTimeout(function(){openModal('modal-material')},150)" });
   acciones.push({ ico:'🔔', bg:'#FEF2F2', lbl:'Nuevo anuncio', fn:"navigate('anuncios');setTimeout(function(){openModal('modal-anuncio')},150)" });
   const qa = document.getElementById('dash-acciones');
-  qa.style.gridTemplateColumns = 'repeat(' + acciones.length + ', 1fr)';
+  qa.style.setProperty('--qa-n', acciones.length);
   qa.innerHTML = acciones.map(function(a){
     return '<button class="qa-btn" onclick="' + a.fn + '"><div class="qa-ico" style="background:' + a.bg + ';">' + a.ico + '</div><span class="qa-lbl">' + a.lbl + '</span></button>';
   }).join('');
