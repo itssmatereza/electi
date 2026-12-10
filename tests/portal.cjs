@@ -460,6 +460,36 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await page.evaluate(()=>document.querySelectorAll('#comprobantes-lista a').length),0,'sin link inválido');
       assert.deepEqual(errores,[]);await page.close();
     });
+    await test('suspensión con motivo: se guarda, el alumno lo ve al entrar y se borra al reactivar',async()=>{
+      const DB=datos();
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{toggleSuspension('al1');});
+      assert.ok(await page.evaluate(()=>document.getElementById('modal-suspension').classList.contains('open')));
+      await page.evaluate(()=>{document.querySelectorAll('input[name="susp-m"]')[0].checked=true;document.getElementById('susp-texto').value='Cuotas de diciembre y enero.';confirmarSuspension();});
+      await page.waitForTimeout(300);
+      const u=await page.evaluate(()=>__FAKE_DB.usuarios.al1);
+      assert.equal(u.suspendido,true);assert.match(u.suspensionMotivo,/valores pendientes de pago\. Cuotas de diciembre/);
+      // «Otro» sin texto no deja suspender
+      await page.evaluate(()=>{toggleSuspension('al2');document.querySelector('input[name="susp-m"][value="otro"]').checked=true;confirmarSuspension();});
+      assert.match(await toast(page),/Escribe el motivo/);
+      await page.evaluate(()=>closeModal('modal-suspension'));
+      await page.evaluate(()=>toggleSuspension('al1'));await page.waitForTimeout(300);
+      const u2=await page.evaluate(()=>__FAKE_DB.usuarios.al1);
+      assert.equal(u2.suspendido,false);assert.ok(!('suspensionMotivo' in u2));
+      assert.deepEqual(errores,[]);await page.close();
+      // Lo que ve el alumno suspendido al entrar
+      const DB2=datos();DB2.usuarios.dueno1={rol:'alumno',name:'Ana',suspendido:true,suspensionMotivo:'Tienes valores pendientes de pago. <b>x</b>',claveCambiada:true,onboarding:{hecho:true}};
+      const p2=await browser.newPage();
+      await p2.addInitScript(`window.__FAKE_DB=${JSON.stringify(DB2)};`);
+      await p2.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',body:FAKE,headers:{'access-control-allow-origin':'*'}}));
+      await p2.route(/cdnjs|fonts\./,r=>r.fulfill({body:''}));
+      await p2.goto('file://'+path.join(root,'portal','index.html'));
+      await p2.waitForFunction(()=>/suspendido/.test((document.getElementById('login-err')||{}).textContent||''),null,{timeout:15000});
+      const msg=await p2.evaluate(()=>document.getElementById('login-err').textContent);
+      assert.match(msg,/Motivo: Tienes valores pendientes de pago/);assert.ok(!/Comunícate/.test(msg));
+      assert.equal(await p2.evaluate(()=>document.querySelectorAll('#login-err b').length),0,'se muestra como texto');
+      await p2.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

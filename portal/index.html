@@ -341,6 +341,9 @@ img, svg, table { max-width: 100%; }
 .area-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
 .page-sub.con-tabs { margin-bottom: 18px; }
 .hoy-card { margin-bottom: 18px; }
+.susp-op { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer; font-size:13.5px; line-height:1.4; }
+.susp-op input { margin-top:3px; }
+.susp-op:has(input:checked) { border-color:var(--navy); background:#EEF2FB; }
 .aus-fila { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--border); flex-wrap:wrap; }
 .aus-fila b { display:block; font-size:14px; }
 .aus-fila span { font-size:12.5px; color:var(--gray); }
@@ -3543,7 +3546,7 @@ function bitValor(v) {
 // Solo se anota lo que toca dinero, condiciones o acceso. Correos, teléfonos,
 // colegio y demás datos de contacto no generan entrada: serían ruido.
 const BIT_CAMPOS = { sede: 'Modalidad', beca: 'Beca (%)', plan: 'Plan de pago',
-  suspendido: 'Acceso suspendido', acuerdoUrl: 'Acuerdo firmado', matricula: 'Matrícula', rol: 'Rol' };
+  suspendido: 'Acceso suspendido', suspensionMotivo: 'Motivo de suspensión', acuerdoUrl: 'Acuerdo firmado', matricula: 'Matrícula', rol: 'Rol' };
 const BIT_PRIVADOS = { email: 'correo de acceso', correo: 'correo', telefono: 'teléfono', cedula: 'cédula',
   fechaNacimiento: 'fecha de nacimiento', repNombre: 'nombre del representante', repCedula: 'cédula del representante',
   repTel: 'teléfono del representante', repCorreo: 'correo del representante', facturacion: 'datos de facturación',
@@ -4448,7 +4451,12 @@ async function entrarConPerfil(uid, email, err, esGoogle, perfilLeido, previaLan
   }
   if (perfil.rol === 'alumno' && perfil.suspendido) {
     await window.fb.signOut();
-    err.textContent = '⛔ Tu acceso está suspendido por valores pendientes. Comunícate con la coordinación de ELECTI.';
+    // textContent: el motivo lo escribe coordinación y se muestra como texto plano
+    const motivo = String(perfil.suspensionMotivo || '').trim().slice(0, 300);
+    err.textContent = perfil.retirado
+      ? '⛔ Tu participación en ELECTI terminó, por eso tu acceso al portal está cerrado.'
+      : '⛔ Tu acceso al portal está suspendido.' + (motivo ? ' Motivo: ' + motivo : ' Comunícate con la coordinación de ELECTI.') +
+        (motivo ? ' Cuando se resuelva, coordinación reactivará tu acceso.' : '');
     err.style.display = 'block';
     return false;
   }
@@ -8064,7 +8072,7 @@ async function reincorporarAlumno(u) {
   if (i < 0) return;
   const a = state.retirados[i];
   const antes = JSON.stringify(a);
-  delete a.retirado; delete a.retiradoT; delete a.retiradoPor; a.suspendido = false;
+  delete a.retirado; delete a.retiradoT; delete a.retiradoPor; delete a.suspensionMotivo; delete a.suspendidoT; a.suspendido = false;
   state.retirados.splice(i, 1);
   state.alumnos.push(a);
   let ok = false;
@@ -9021,15 +9029,44 @@ function diasMora(al) {
   return Math.floor((hoy - venc) / 86400000);
 }
 
+// Suspender pide el motivo: es lo que el alumno ve al intentar entrar.
+const MOTIVOS_SUSPENSION = [
+  'Tienes valores pendientes de pago.',
+  'Falta entregar tu acuerdo firmado.',
+  'Superaste el límite de faltas y tu continuidad está en revisión.',
+  'Tu pagaré fue activado y tiene saldo pendiente.'
+];
 function toggleSuspension(u) {
   if (!soloEditorAlumnos()) return;
   const a = state.alumnos.find(x => x.username === u);
   if (!a) return;
-  a.suspendido = !a.suspendido;
-  save();
-  renderDashboard();
-  renderAlumnos();
-  toast(a.suspendido ? '⛔ Acceso suspendido para ' + a.name : '✓ Acceso reactivado para ' + a.name);
+  if (a.suspendido) {
+    a.suspendido = false; delete a.suspensionMotivo; delete a.suspendidoT;
+    save(); renderDashboard(); renderAlumnos();
+    toast('✓ Acceso reactivado para ' + a.name);
+    return;
+  }
+  const m = document.getElementById('modal-suspension');
+  m.dataset.u = u;
+  document.getElementById('susp-nombre').textContent = a.name;
+  document.getElementById('susp-opciones').innerHTML = MOTIVOS_SUSPENSION.map(function(t, i){
+    return '<label class="susp-op"><input type="radio" name="susp-m" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> <span>' + escP(t) + '</span></label>';
+  }).join('') + '<label class="susp-op"><input type="radio" name="susp-m" value="otro"> <span>Otro motivo</span></label>';
+  document.getElementById('susp-texto').value = '';
+  openModal('modal-suspension');
+}
+function confirmarSuspension() {
+  const m = document.getElementById('modal-suspension');
+  const a = state.alumnos.find(x => x.username === m.dataset.u);
+  if (!a || !soloEditorAlumnos()) return;
+  const sel = (document.querySelector('input[name="susp-m"]:checked') || {}).value;
+  const extra = document.getElementById('susp-texto').value.trim();
+  let motivo = sel === 'otro' ? extra : (MOTIVOS_SUSPENSION[+sel] || '') + (extra ? ' ' + extra : '');
+  motivo = motivo.trim().slice(0, 300);
+  if (!motivo) { toast('Escribe el motivo: es lo que verá el alumno'); return; }
+  a.suspendido = true; a.suspensionMotivo = motivo; a.suspendidoT = new Date().toISOString();
+  save(); closeModal('modal-suspension'); renderDashboard(); renderAlumnos();
+  toast('⛔ Acceso suspendido para ' + a.name);
 }
 
 // ─── IMPORTACIÓN MASIVA ───
@@ -9899,7 +9936,7 @@ function abrirFicha(uid) {
   chips.push('<span class="al-chip">' + nombreModalidad(a.sede) + '</span>');
   if (soyAdmin && a.beca > 0) chips.push('<span class="al-chip accent">Beca ' + a.beca + '%</span>');
   if (soyAdmin) chips.push('<span class="al-chip">' + (a.plan === 'unico' ? 'Pago único' : 'Mensual') + '</span>');
-  if (a.suspendido) chips.push('<span class="al-chip" style="background:rgba(239,68,68,0.25);border-color:rgba(239,68,68,0.4);">⛔ Suspendido</span>');
+  if (a.suspendido) chips.push('<span class="al-chip" style="background:rgba(239,68,68,0.25);border-color:rgba(239,68,68,0.4);"' + (a.suspensionMotivo ? ' title="' + escP(a.suspensionMotivo) + '"' : '') + '>⛔ Suspendido</span>');
 
   let h = '<div class="ficha-head">' +
     '<button class="ficha-close" onclick="cerrarFicha()">✕</button>' +
@@ -10005,6 +10042,7 @@ function abrirFicha(uid) {
       h += dato('Pagaré', eF ? badgePagare(eF) + ' saldo $' + dinero(eF.saldo) + ' · vence ' + formatDate(eF.vence)
                              : 'En respaldo · $' + dinero(deCent(valorPagareCent(a))));
     }
+    if (a.suspendido) h += dato('Motivo de suspensión', escP(a.suspensionMotivo || 'Sin motivo registrado'));
     h += dato('Acuerdo firmado', a.acuerdoUrl
       ? '<a href="' + a.acuerdoUrl + '" target="_blank" style="color:var(--blue);font-weight:600;">Ver en Drive →</a>'
       : '<span class="badge badge-yellow">Pendiente</span>');
@@ -11098,6 +11136,19 @@ else {
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 </script>
+<div class="modal-bg" id="modal-suspension">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-title">Suspender acceso</div>
+    <p style="font-size:13.5px;color:var(--gray);margin:-6px 0 14px;"><b id="susp-nombre" style="color:var(--text)"></b> no podrá entrar al portal ni a las sesiones virtuales. Al intentar entrar verá este motivo:</p>
+    <div id="susp-opciones"></div>
+    <div class="field" style="margin-top:12px;"><label>Detalle para el alumno <span style="font-weight:400;color:var(--gray)">(opcional, o el motivo si elegiste «Otro»)</span></label>
+      <textarea id="susp-texto" rows="2" maxlength="200" placeholder="Ej.: Cuotas de diciembre y enero ($180). Escríbenos al 096 289 3857."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-suspension')">Cancelar</button>
+      <button class="btn btn-navy" style="background:var(--red);border-color:var(--red)" onclick="confirmarSuspension()">Suspender acceso</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-encuesta">
   <div class="modal" style="max-width:440px;">
     <div class="modal-title">¿Qué tal la sesión?</div>
