@@ -490,6 +490,33 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await p2.evaluate(()=>document.querySelectorAll('#login-err b').length),0,'se muestra como texto');
       await p2.close();
     });
+    await test('suspendido por el acuerdo: solo ve la pantalla para descargarlo',async()=>{
+      const DB2=datos();DB2.usuarios.dueno1={rol:'alumno',name:'Ana Pérez',sede:'UIO',beca:0,plan:'mensual',matricula:'normal',suspendido:true,suspensionModo:'acuerdo',
+        suspensionMotivo:'Falta entregar tu acuerdo firmado.',claveCambiada:true,onboarding:{hecho:true},email:'mate@x.com'};
+      DB2.privados={dueno1:{cedula:'1712345678',repNombre:'María Pérez'}};
+      const p2=await browser.newPage();const errs=[];p2.on('pageerror',e=>errs.push(e.message));
+      await p2.addInitScript(`window.__FAKE_DB=${JSON.stringify(DB2)};`);
+      await p2.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',body:FAKE,headers:{'access-control-allow-origin':'*'}}));
+      await p2.route(/cdnjs|fonts\./,r=>r.fulfill({body:''}));
+      await p2.goto('file://'+path.join(root,'portal','index.html'));
+      await p2.waitForFunction(()=>document.getElementById('modo-acuerdo').style.display==='flex',null,{timeout:15000});
+      assert.equal(await p2.evaluate(()=>document.getElementById('app').style.display),'none');
+      assert.equal(await p2.evaluate(()=>document.getElementById('login-screen').style.display),'none');
+      assert.match(await p2.evaluate(()=>document.getElementById('modo-acuerdo').textContent),/Ana, falta tu acuerdo firmado/);
+      assert.equal(await p2.evaluate(()=>state.alumnos[0].cedula),'1712345678');
+      await p2.evaluate(()=>{window.open=()=>({document:{open(){},write(){},close(){}},focus(){},print(){}});generarAcuerdo(state.user.username);});
+      await p2.evaluate(()=>doLogout());await p2.waitForTimeout(200);
+      assert.equal(await p2.evaluate(()=>document.getElementById('modo-acuerdo').style.display),'none');
+      assert.deepEqual(errs,[]);await p2.close();
+      // Al suspender con el motivo del acuerdo se guarda el modo; con otro motivo no
+      const {page,errores}=await abrir(browser,datos());
+      await page.evaluate(()=>{toggleSuspension('al1');document.querySelectorAll('input[name="susp-m"]')[1].checked=true;confirmarSuspension();});
+      await page.waitForTimeout(250);
+      assert.equal(await page.evaluate(()=>__FAKE_DB.usuarios.al1.suspensionModo),'acuerdo');
+      await page.evaluate(()=>toggleSuspension('al1'));await page.waitForTimeout(250);
+      assert.ok(await page.evaluate(()=>!('suspensionModo' in __FAKE_DB.usuarios.al1)));
+      assert.deepEqual(errores,[]);await page.close();
+    });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
       const {page}=await abrir(browser,datos());
       const ok=await page.evaluate(()=>{_cargaCompleta=false;return guardarDoc('pagos','al4',{m:{c1:false}});});

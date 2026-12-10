@@ -50,6 +50,16 @@ service cloud.firestore {
           && perfil(request.auth.uid).get('suspendido', false) != true;
     }
 
+    // Alumno suspendido solo porque falta su acuerdo: puede leer sus datos
+    // privados para descargarlo, y nada más.
+    function soloAcuerdo() {
+      return existePerfil(request.auth.uid)
+          && perfil(request.auth.uid).get('rol', '') == 'alumno'
+          && perfil(request.auth.uid).get('suspendido', false) == true
+          && perfil(request.auth.uid).get('retirado', false) != true
+          && perfil(request.auth.uid).get('suspensionModo', '') == 'acuerdo';
+    }
+
     function miNivel() {
       return nivel(miRol());
     }
@@ -333,7 +343,7 @@ service cloud.firestore {
 
     match /privados/{uid} {
       allow get: if autenticado()
-        && ((request.auth.uid == uid && activo()) || permiso('datos') || permiso('pagos'));
+        && ((request.auth.uid == uid && (activo() || soloAcuerdo())) || permiso('datos') || permiso('pagos'));
       allow list: if permiso('datos') || permiso('pagos');
 
       allow create: if (permiso('datos') || permiso('pagos'))

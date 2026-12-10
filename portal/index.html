@@ -341,6 +341,16 @@ img, svg, table { max-width: 100%; }
 .area-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
 .page-sub.con-tabs { margin-bottom: 18px; }
 .hoy-card { margin-bottom: 18px; }
+#modo-acuerdo { position:fixed; inset:0; z-index:300; background:linear-gradient(165deg,#0D2A6E,#081A4A); align-items:center; justify-content:center; padding:20px; overflow-y:auto; }
+.ma-caja { background:#fff; border-radius:22px; padding:30px 26px calc(26px + env(safe-area-inset-bottom,0px)); max-width:440px; width:100%; box-shadow:0 24px 64px rgba(0,0,0,.3); text-align:center; }
+.ma-logo { width:64px; height:64px; border-radius:16px; box-shadow:0 4px 14px rgba(8,26,74,.18); }
+.ma-eyebrow { font-size:11.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--blue); margin-top:16px; }
+.ma-titulo { font-size:22px; line-height:1.25; color:var(--navy); margin:6px 0 8px; }
+.ma-motivo { font-size:14px; color:var(--gray); margin:0 0 16px; line-height:1.5; }
+.ma-pasos { text-align:left; font-size:14px; line-height:1.5; color:var(--text); padding-left:20px; margin:0 0 20px; }
+.ma-pasos li { margin-bottom:8px; }
+.ma-btn { display:flex; width:100%; justify-content:center; min-height:48px; align-items:center; margin-bottom:10px; box-sizing:border-box; text-decoration:none; }
+.ma-salir { background:none; border:none; color:var(--gray); font:inherit; font-size:13.5px; margin-top:6px; cursor:pointer; padding:10px; }
 .susp-op { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer; font-size:13.5px; line-height:1.4; }
 .susp-op input { margin-top:3px; }
 .susp-op:has(input:checked) { border-color:var(--navy); background:#EEF2FB; }
@@ -4449,6 +4459,12 @@ async function entrarConPerfil(uid, email, err, esGoogle, perfilLeido, previaLan
     err.style.display = 'block';
     return false;
   }
+  if (perfil.rol === 'alumno' && perfil.suspendido && !perfil.retirado && perfil.suspensionModo === 'acuerdo') {
+    // Suspendido solo por el acuerdo: entra a una pantalla donde lo único
+    // que puede hacer es descargarlo (las reglas no le dejan leer nada más).
+    await abrirModoAcuerdo(uid, email, perfil);
+    return true;
+  }
   if (perfil.rol === 'alumno' && perfil.suspendido) {
     await window.fb.signOut();
     // textContent: el motivo lo escribe coordinación y se muestra como texto plano
@@ -4546,6 +4562,7 @@ async function vincularGoogle() {
 }
 
 async function doLogout() {
+  const ma = document.getElementById('modo-acuerdo'); if (ma) ma.style.display = 'none';
   borrarPosCache();
   try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf('electi_portal_') === 0 || k.indexOf('electi_op_') === 0) localStorage.removeItem(k); }); } catch (e) {}
   try { await window.fb.signOut(); } catch (e) {}
@@ -8072,7 +8089,7 @@ async function reincorporarAlumno(u) {
   if (i < 0) return;
   const a = state.retirados[i];
   const antes = JSON.stringify(a);
-  delete a.retirado; delete a.retiradoT; delete a.retiradoPor; delete a.suspensionMotivo; delete a.suspendidoT; a.suspendido = false;
+  delete a.retirado; delete a.retiradoT; delete a.retiradoPor; delete a.suspensionMotivo; delete a.suspendidoT; delete a.suspensionModo; a.suspendido = false;
   state.retirados.splice(i, 1);
   state.alumnos.push(a);
   let ok = false;
@@ -9029,6 +9046,30 @@ function diasMora(al) {
   return Math.floor((hoy - venc) / 86400000);
 }
 
+// Acceso limitado: el alumno suspendido por el acuerdo solo puede descargarlo.
+async function abrirModoAcuerdo(uid, email, perfil) {
+  faseLogin('Cargando tu acuerdo...');
+  const [priv, cfg] = await Promise.all([
+    window.fb.getDoc('privados', uid).catch(() => null),
+    window.fb.getDoc('config', 'general').catch(() => null)
+  ]);
+  state.user = Object.assign({}, perfil, { username: uid, role: 'alumno', email: email });
+  state.config = cfg || {};
+  state.pagos = {}; state.asistencia = {}; state.anuncios = []; state.materiales = []; state.equipo = []; state.retirados = [];
+  state.alumnos = [normalizarNacional(sinHTML(JSON.parse(JSON.stringify(Object.assign({}, perfil, priv ? limpiarId(priv) : {}, { username: uid })))))];
+  _cargaCompleta = true;
+  faseLogin('');
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('ma-nombre').textContent = String(perfil.name || '').split(' ')[0] || 'Hola';
+  // El título ya dice que falta el acuerdo: abajo solo va el detalle que agregó coordinación
+  const det = String(perfil.suspensionMotivo || '').replace('Falta entregar tu acuerdo firmado.', '').trim().slice(0, 300);
+  const pm = document.getElementById('ma-motivo'); pm.textContent = det; pm.style.display = det ? '' : 'none';
+  const wa = document.getElementById('ma-wa');
+  if (wa) wa.href = waCoordinacion('Hola, soy ' + (perfil.name || '') + '. Te envío mi acuerdo firmado de ELECTI.');
+  document.getElementById('modo-acuerdo').style.display = 'flex';
+}
+
 // Suspender pide el motivo: es lo que el alumno ve al intentar entrar.
 const MOTIVOS_SUSPENSION = [
   'Tienes valores pendientes de pago.',
@@ -9041,7 +9082,7 @@ function toggleSuspension(u) {
   const a = state.alumnos.find(x => x.username === u);
   if (!a) return;
   if (a.suspendido) {
-    a.suspendido = false; delete a.suspensionMotivo; delete a.suspendidoT;
+    a.suspendido = false; delete a.suspensionMotivo; delete a.suspendidoT; delete a.suspensionModo;
     save(); renderDashboard(); renderAlumnos();
     toast('✓ Acceso reactivado para ' + a.name);
     return;
@@ -9050,7 +9091,8 @@ function toggleSuspension(u) {
   m.dataset.u = u;
   document.getElementById('susp-nombre').textContent = a.name;
   document.getElementById('susp-opciones').innerHTML = MOTIVOS_SUSPENSION.map(function(t, i){
-    return '<label class="susp-op"><input type="radio" name="susp-m" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> <span>' + escP(t) + '</span></label>';
+    return '<label class="susp-op"><input type="radio" name="susp-m" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> <span>' + escP(t) +
+      (i === 1 ? '<br><small style="color:var(--gray)">Podrá entrar solo para descargar su acuerdo.</small>' : '') + '</span></label>';
   }).join('') + '<label class="susp-op"><input type="radio" name="susp-m" value="otro"> <span>Otro motivo</span></label>';
   document.getElementById('susp-texto').value = '';
   openModal('modal-suspension');
@@ -9065,6 +9107,7 @@ function confirmarSuspension() {
   motivo = motivo.trim().slice(0, 300);
   if (!motivo) { toast('Escribe el motivo: es lo que verá el alumno'); return; }
   a.suspendido = true; a.suspensionMotivo = motivo; a.suspendidoT = new Date().toISOString();
+  if (sel === '1') a.suspensionModo = 'acuerdo'; else delete a.suspensionModo;
   save(); closeModal('modal-suspension'); renderDashboard(); renderAlumnos();
   toast('⛔ Acceso suspendido para ' + a.name);
 }
@@ -11136,6 +11179,22 @@ else {
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 </script>
+<div id="modo-acuerdo" style="display:none;">
+  <div class="ma-caja">
+    <img src="/portal/app2-192.png" alt="" class="ma-logo">
+    <div class="ma-eyebrow">ELECTI · Acceso limitado</div>
+    <h1 class="ma-titulo"><span id="ma-nombre"></span>, falta tu acuerdo firmado</h1>
+    <p class="ma-motivo" id="ma-motivo"></p>
+    <ol class="ma-pasos">
+      <li><b>Descarga tu acuerdo</b> con el botón de abajo.</li>
+      <li><b>Fírmalo</b> junto a tu representante.</li>
+      <li><b>Envíalo a coordinación.</b> Cuando lo recibamos, reactivamos tu acceso completo.</li>
+    </ol>
+    <button class="btn btn-navy ma-btn" onclick="generarAcuerdo(state.user.username)">📄 Descargar mi acuerdo</button>
+    <a class="btn btn-ghost ma-btn" id="ma-wa" target="_blank" rel="noopener">Enviarlo por WhatsApp</a>
+    <button class="ma-salir" onclick="doLogout()">Cerrar sesión</button>
+  </div>
+</div>
 <div class="modal-bg" id="modal-suspension">
   <div class="modal" style="max-width:460px;">
     <div class="modal-title">Suspender acceso</div>
