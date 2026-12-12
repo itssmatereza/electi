@@ -632,6 +632,47 @@ service cloud.firestore {
     }
 
 
+    // ═══════════════ CENSO DE ALUMNI ═══════════════
+    // La página /alumni/ crea una respuesta solo con el código vigente de
+    // config/alumni (el enlace que comparte coordinación). Nadie puede leer ni
+    // corregir respuestas desde la web: solo administración las ve.
+
+    function censoAbierto(codigo) {
+      return get(/databases/$(database)/documents/config/alumni).data.get('activo', false) == true
+          && get(/databases/$(database)/documents/config/alumni).data.get('codigo', '') == codigo;
+    }
+    function textoCorto(d, k, max) {
+      return !(k in d) || (d[k] is string && d[k].size() <= max);
+    }
+
+    match /alumni/{id} {
+      allow create: if id.matches('^web_[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['nombre', 'whatsapp', 'correo', 'generacion', 'ciudad', 'ocupacion',
+             'universidad', 'carrera', 'trabajo', 'logros', 'redes', 'proyecto', 'sirvio', 'testimonio', 'area', 'tiempo',
+             'intereses', 'publicar', 'consentimiento', 'codigo', 'fecha'])
+        && request.resource.data.keys().hasAll(['nombre', 'whatsapp', 'generacion', 'ciudad', 'ocupacion', 'consentimiento', 'codigo', 'fecha'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 80
+        && request.resource.data.whatsapp is string && request.resource.data.whatsapp.matches('^\\+[0-9]{9,15}$')
+        && request.resource.data.generacion in ['1.ª generación', '2.ª generación', '3.ª generación', '4.ª generación', '5.ª generación', 'No estoy seguro']
+        && request.resource.data.ocupacion in ['Estudio en la universidad', 'Estudio y trabajo', 'Trabajo', 'Tengo un emprendimiento', 'Todavía estoy en el colegio', 'Otro']
+        && request.resource.data.ciudad is string && request.resource.data.ciudad.size() >= 2 && request.resource.data.ciudad.size() <= 60
+        && request.resource.data.consentimiento == true
+        && request.resource.data.get('publicar', false) is bool
+        && request.resource.data.get('intereses', []) is list && request.resource.data.get('intereses', []).size() <= 5
+        && request.resource.data.fecha is string && request.resource.data.fecha.size() <= 40
+        && textoCorto(request.resource.data, 'correo', 100) && textoCorto(request.resource.data, 'universidad', 80)
+        && textoCorto(request.resource.data, 'carrera', 80) && textoCorto(request.resource.data, 'trabajo', 120)
+        && textoCorto(request.resource.data, 'logros', 600) && textoCorto(request.resource.data, 'redes', 120)
+        && textoCorto(request.resource.data, 'proyecto', 120) && textoCorto(request.resource.data, 'sirvio', 600)
+        && textoCorto(request.resource.data, 'testimonio', 600) && textoCorto(request.resource.data, 'area', 120)
+        && textoCorto(request.resource.data, 'tiempo', 40)
+        && request.resource.data.codigo is string
+        && censoAbierto(request.resource.data.codigo);
+
+      allow get, list, delete: if esAdmin();
+    }
+
+
     // ═══════════════ INAUGURACIÓN: RESERVAS ═══════════════
     // La página /inauguracion/ crea una reserva por correo (el id sale del correo,
     // así una misma persona no se duplica). Solo administración la lee, marca

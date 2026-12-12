@@ -2729,3 +2729,23 @@ body.con-topbar .ml-fase,body.con-topbar .ml-semanas tbody tr{scroll-margin-top:
   .gp-hero::before{background:linear-gradient(180deg,rgba(6,21,57,.55) 0%,rgba(6,21,57,.35) 30%,rgba(6,21,57,.92) 72%,var(--navy-deep) 100%)}
   .gx-foto{object-position:60% 75%}
 }
+
+/* ══ Censo de alumni ══ */
+.ac-form{gap:2px}
+.ac-paso{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--navy);margin:22px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+.ac-paso:first-child{margin-top:0;padding-top:0;border-top:0}
+.ac-paso span{width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;letter-spacing:0}
+.ac-dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ac-form textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line-2);border-radius:12px;resize:vertical;min-height:84px}
+.ac-ops{display:flex;flex-direction:column;gap:8px}
+.ac-ops label,.ac-check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;color:var(--ink-2);cursor:pointer}
+.ac-ops label{padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
+.ac-ops label:has(input:checked){border-color:var(--blue);background:#EEF5FF}
+.ac-check{margin:12px 0 4px}
+.ac-ops input,.ac-check input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--blue)}
+.ac-sin{font-size:16px;line-height:1.6;color:var(--ink-2);padding:12px 4px}
+.ac-listo{text-align:center;background:#fff;border-radius:var(--r-lg);padding:40px 28px;box-shadow:var(--shadow-m);align-self:start}
+.ac-listo-ico{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:#DCFCE7;color:#15803D;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}
+.ac-listo h2{font-size:30px;margin:0 0 8px}
+.ac-listo p{color:var(--muted);line-height:1.6;margin:0 0 20px}
+@media (max-width:600px){.ac-dos{grid-template-columns:1fr}}

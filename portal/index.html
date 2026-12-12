@@ -351,6 +351,16 @@ img, svg, table { max-width: 100%; }
 .ma-pasos li { margin-bottom:8px; }
 .ma-btn { display:flex; width:100%; justify-content:center; min-height:48px; align-items:center; margin-bottom:10px; box-sizing:border-box; text-decoration:none; }
 .ma-salir { background:none; border:none; color:var(--gray); font:inherit; font-size:13.5px; margin-top:6px; cursor:pointer; padding:10px; }
+.alu { border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--white); }
+.alu summary { list-style:none; cursor:pointer; padding:12px 14px; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto; gap:12px; align-items:center; }
+.alu summary::-webkit-details-marker { display:none; }
+.alu[open] summary { border-bottom:1px solid var(--border); }
+.alu-cab b { display:block; font-size:14.5px; } .alu-cab span { font-size:12px; color:var(--gray); }
+.alu-hoy { font-size:13px; color:var(--text); }
+.alu-tags { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+.alu-det { padding:12px 14px 14px; }
+.alu-l { font-size:13.5px; line-height:1.5; margin-bottom:8px; } .alu-l span { display:block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--gray); }
+@media (max-width:760px) { .alu summary { grid-template-columns:1fr; } .alu-tags { justify-content:flex-start; } }
 .susp-op { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer; font-size:13.5px; line-height:1.4; }
 .susp-op input { margin-top:3px; }
 .susp-op:has(input:checked) { border-color:var(--navy); background:#EEF2FB; }
@@ -2075,6 +2085,30 @@ body { -webkit-tap-highlight-color: transparent; }
         <button type="button" class="btn btn-navy" id="ref-guardar" onclick="guardarBeneficioReferidos()">Guardar beneficio por referidos</button>
       </div>
     </div>
+    </div>
+
+    <!-- COMUNIDAD · ALUMNI -->
+    <div class="page" id="page-alumni">
+      <div class="page-title">Alumni</div>
+      <div class="page-sub">El censo de quienes pasaron por ELECTI: qué hacen hoy, qué lograron y cómo quieren volver. Solo lo ve administración.</div>
+      <div class="card" id="censo-card">
+        <div class="card-head"><div><div class="card-title">🔗 Enlace del censo</div><div style="font-size:12.5px;color:var(--gray);margin-top:3px;">Solo quien tiene este enlace puede responder. Si se filtra, genera uno nuevo y el anterior deja de funcionar.</div></div></div>
+        <div id="censo-enlace"></div>
+      </div>
+      <div class="stats-row" id="alumni-stats"></div>
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:10px;">
+          <div class="card-title" id="alumni-titulo">Respuestas</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="alumni-buscar" type="search" placeholder="Buscar nombre, carrera, área…" oninput="pintarAlumni()" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;min-width:200px;">
+            <select id="alumni-gen" onchange="pintarAlumni()" style="padding:8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;"><option value="">Todas las generaciones</option></select>
+            <button class="btn btn-ghost" onclick="exportarAlumni()">⬇ Excel</button>
+            <button class="btn btn-ghost" onclick="abrirAlumni(true)">Actualizar</button>
+          </div>
+        </div>
+        <div class="chips-filtro" id="alumni-chips" style="margin-bottom:12px;"></div>
+        <div id="alumni-lista"></div>
+      </div>
     </div>
 
     <!-- ADMISIONES · INSCRIPCIONES PENDIENTES -->
@@ -4623,6 +4657,8 @@ const ADMIN_NAV = [
   { section: 'Admisiones' },
   { id: 'postulaciones', label: '📋 Lista de espera' },
   { id: 'inscripciones', label: '🧾 Inscripciones pendientes' },
+  { section: 'Comunidad' },
+  { id: 'alumni', label: '🎓 Alumni' },
   { section: 'Administración' },
   { id: 'equipo', label: '👤 Equipo' },
   { id: 'config', label: '⚙ Configuración' },
@@ -4635,16 +4671,17 @@ const AREAS_PORTAL = [
   { nombre: 'Programa', pages: ['asistencia', 'historial', 'alumnos', 'materiales', 'anuncios'] },
   { nombre: 'Finanzas', pages: ['pagos', 'pagares', 'becas', 'multas'] },
   { nombre: 'Admisiones', pages: ['postulaciones', 'inscripciones'] },
+  { nombre: 'Comunidad', pages: ['alumni'] },
   { nombre: 'Administración', pages: ['equipo', 'config', 'registro'] },
 ];
 const TITULO_TAB = { asistencia: 'Asistencia', historial: 'Historial', alumnos: 'Alumnos', materiales: 'Materiales', anuncios: 'Anuncios',
   pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', multas: 'Multas y fondo',
-  postulaciones: 'Lista de espera', inscripciones: 'Inscripciones pendientes',
+  postulaciones: 'Lista de espera', inscripciones: 'Inscripciones pendientes', alumni: 'Alumni',
   equipo: 'Equipo', config: 'Configuración', registro: 'Registro de cambios' };
 function paginaVisible(id) {
   if (!paginaAutorizada(id)) return false;
   if (id === 'multas' && !(esAdmin() && tienePermiso('multas'))) return false;
-  if (id === 'inscripciones' && !esAdmin()) return false;
+  if ((id === 'inscripciones' || id === 'alumni') && !esAdmin()) return false;
   if (state.user.role === 'profesor' && !['dashboard','asistencia','historial','alumnos','materiales','anuncios'].includes(id) && !tienePermiso(id)) return false;
   return true;
 }
@@ -4709,7 +4746,7 @@ const BN_ICONS = {
 
 const BN_TITULOS = {
   dashboard: 'Inicio', asistencia: 'Asistencia', historial: 'Historial',
-  pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', inscripciones: 'Inscripciones pendientes',
+  pagos: 'Cobranza', pagares: 'Pagarés', becas: 'Becas y referidos', inscripciones: 'Inscripciones pendientes', alumni: 'Alumni',
   multas: 'Multas y fondo', alumnos: 'Alumnos',
   materiales: 'Materiales', anuncios: 'Anuncios', config: 'Configuración', equipo: 'Equipo', registro: 'Registro de cambios',
   postulaciones: 'Lista de espera',
@@ -4768,7 +4805,7 @@ function navigate(page) {
   }
   if (!paginaAutorizada(page)) { toast('No tienes acceso a esta sección'); return; }
   if(page==='multas' && !(esAdmin() && tienePermiso('multas'))){toast('No tienes permiso para ver las multas');return;}
-  if (page === 'inscripciones' && !esAdmin()) { toast('Sección de coordinación'); return; }
+  if ((page === 'inscripciones' || page === 'alumni') && !esAdmin()) { toast('Sección de coordinación'); return; }
   // Alumnos: los profesores entran en modo consulta (sin datos financieros ni de representantes)
   if (page === 'alumnos' && miNivel() < NIVEL_ROL.profesor) { toast('Sección exclusiva del equipo'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -4793,6 +4830,7 @@ function navigate(page) {
   if (page === 'pagares') renderPagares();
   if (page === 'becas') prepararBeneficioReferidos();
   if (page === 'inscripciones') renderInscripciones();
+  if (page === 'alumni') abrirAlumni();
   if (page === 'multas') renderMultas();
   if (page === 'config') renderConfig();
   if (page === 'equipo') renderEquipo();
@@ -6591,6 +6629,113 @@ async function guardarBeneficioReferidos(){
   if(!ok)p.referidos=anterior;
   btn.disabled=false;
   if(ok){renderPagos();verBeneficioReferidos();toast('Beneficio guardado');}
+}
+
+// ─── COMUNIDAD: censo de alumni ───
+// Las respuestas llegan desde /alumni/ con el código vigente de config/alumni.
+// Se leen solo al abrir esta página (y con «Actualizar»), nunca al entrar.
+let _alumni = null, _censo = null, _filtroAlumni = 'todos';
+const INTERESES_ALUMNI = { 'Mentor': 'Mentores', 'Jurado': 'Jurado', 'Charlista': 'Charlas', 'Equipo Unión': 'Equipo Unión', 'Referir': 'Refieren chicos' };
+function limpiarRespuesta(r) {
+  const t = (x, n) => String(x == null ? '' : x).slice(0, n || 600);
+  return { id: t(r._id, 60), nombre: t(r.nombre, 80), whatsapp: /^\+[0-9]{9,15}$/.test(r.whatsapp || '') ? r.whatsapp : '', correo: t(r.correo, 100),
+    generacion: t(r.generacion, 30), ciudad: t(r.ciudad, 60), ocupacion: t(r.ocupacion, 40), universidad: t(r.universidad, 80), carrera: t(r.carrera, 80),
+    trabajo: t(r.trabajo, 120), logros: t(r.logros), redes: t(r.redes, 120), proyecto: t(r.proyecto, 120), sirvio: t(r.sirvio), testimonio: t(r.testimonio),
+    area: t(r.area, 120), tiempo: t(r.tiempo, 40), publicar: r.publicar === true,
+    intereses: (Array.isArray(r.intereses) ? r.intereses : []).filter(x => Object.prototype.hasOwnProperty.call(INTERESES_ALUMNI, x)), fecha: t(r.fecha, 40) };
+}
+async function abrirAlumni(forzar) {
+  if (!esAdmin()) return;
+  const lista = document.getElementById('alumni-lista');
+  if (!_alumni || forzar) {
+    lista.innerHTML = '<p style="color:var(--gray);font-size:13px;padding:14px 0">Cargando respuestas…</p>';
+    try {
+      const [docs, cfg] = await Promise.all([window.fb.getDocs('alumni'), window.fb.getDoc('config', 'alumni').catch(() => null)]);
+      _alumni = (docs || []).map(limpiarRespuesta).sort((a, b) => b.fecha.localeCompare(a.fecha));
+      _censo = cfg || {};
+    } catch (e) { console.error(e); lista.innerHTML = '<p style="color:var(--gray);font-size:13px;padding:14px 0">No se pudieron cargar las respuestas.</p>'; return; }
+  }
+  pintarEnlaceCenso(); pintarAlumni();
+}
+function enlaceCenso() { return _censo && _censo.activo && _censo.codigo ? 'https://electi.unionestudiantil.org/alumni/?c=' + encodeURIComponent(_censo.codigo) : ''; }
+function pintarEnlaceCenso() {
+  const box = document.getElementById('censo-enlace'); if (!box) return;
+  const url = enlaceCenso(), puede = tienePermiso('config');
+  box.innerHTML = url
+    ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><code style="flex:1 1 260px;padding:10px 12px;background:var(--off);border-radius:8px;font-size:12.5px;word-break:break-all;">' + escP(url) + '</code>' +
+      '<button class="btn btn-navy" onclick="copiarEnlaceCenso()">Copiar</button>' +
+      '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('¡Hola! Estamos armando la comunidad de alumni de ELECTI y queremos saber de ti: qué haces hoy, qué has logrado y cómo te gustaría seguir conectado. Son 5 minutos: ' + url) + '">Compartir por WhatsApp</a>' +
+      (puede ? '<button class="btn btn-ghost" onclick="cambiarCenso(true)">Generar nuevo</button><button class="btn btn-ghost" style="color:var(--red)" onclick="cambiarCenso(false)">Cerrar censo</button>' : '') + '</div>'
+    : '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span style="font-size:13.5px;color:var(--gray);">El censo está cerrado: nadie puede responder.</span>' +
+      (puede ? '<button class="btn btn-navy" onclick="cambiarCenso(true)">Abrir censo y generar enlace</button>' : '') + '</div>';
+}
+async function cambiarCenso(abrir) {
+  if (!tienePermiso('config')) return;
+  if (!abrir && !confirm('¿Cerrar el censo? El enlace actual deja de funcionar.')) return;
+  if (abrir && enlaceCenso() && !confirm('¿Generar un enlace nuevo? El anterior deja de funcionar.')) return;
+  const b = new Uint8Array(12); crypto.getRandomValues(b);
+  const codigo = Array.from(b, x => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 55]).join('');
+  const datos = abrir ? { activo: true, codigo: codigo, t: new Date().toISOString(), por: quienSoy() } : { activo: false, codigo: '', t: new Date().toISOString(), por: quienSoy() };
+  try { await window.fb.setDoc('config', 'alumni', datos); _censo = datos; registrar('config', abrir ? 'Abrió el censo de alumni con un enlace nuevo' : 'Cerró el censo de alumni'); }
+  catch (e) { console.error(e); toast('⚠ No se pudo guardar'); return; }
+  pintarEnlaceCenso(); toast(abrir ? '✓ Enlace listo' : 'Censo cerrado');
+}
+function copiarEnlaceCenso() {
+  const url = enlaceCenso(); if (!url) return;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('✓ Enlace copiado'), () => prompt('Copia el enlace:', url));
+}
+function pintarAlumni() {
+  const A = _alumni || [];
+  const kpi = (lbl, v, sub, cls) => '<div class="stat-card"><div class="stat-card-label">' + lbl + '</div><div class="stat-card-val ' + (cls || '') + '">' + v + '</div>' + (sub ? '<div style="font-size:12px;color:var(--gray);margin-top:4px">' + sub + '</div>' : '') + '</div>';
+  const n = f => A.filter(f).length;
+  const uni = n(a => /universidad/i.test(a.ocupacion));
+  document.getElementById('alumni-stats').innerHTML =
+    kpi('Respuestas', A.length, A.length ? 'Última: ' + formatDate(A[0].fecha.slice(0, 10)) : 'Aún nadie respondió') +
+    kpi('En la universidad', uni, A.length ? Math.round(uni * 100 / A.length) + '% de quienes respondieron' : '') +
+    kpi('Quieren volver', n(a => a.intereses.length > 0), 'Mentores, jurado, charlas, Unión o referidos', 'green') +
+    kpi('Testimonios publicables', n(a => a.publicar && a.testimonio), 'Con permiso para web y redes');
+  const sel = document.getElementById('alumni-gen'), gv = sel.value;
+  const gens = Array.from(new Set(A.map(a => a.generacion))).sort();
+  sel.innerHTML = '<option value="">Todas las generaciones</option>' + gens.map(g => '<option' + (g === gv ? ' selected' : '') + '>' + escP(g) + '</option>').join('');
+  const filtros = Object.assign({ todos: { t: 'Todos', f: () => true } },
+    Object.fromEntries(Object.keys(INTERESES_ALUMNI).map(k => [k, { t: INTERESES_ALUMNI[k], f: a => a.intereses.indexOf(k) !== -1 }])),
+    { publicar: { t: 'Testimonio publicable', f: a => a.publicar && !!a.testimonio } });
+  if (!filtros[_filtroAlumni]) _filtroAlumni = 'todos';
+  document.getElementById('alumni-chips').innerHTML = Object.keys(filtros).map(function(k){
+    const c = n(filtros[k].f); if (k !== 'todos' && !c && k !== _filtroAlumni) return '';
+    return '<button type="button" class="' + (k === _filtroAlumni ? 'on' : '') + '" data-k="' + escP(k) + '" onclick="_filtroAlumni=this.dataset.k;pintarAlumni()">' + escP(filtros[k].t) + ' ' + c + '</button>';
+  }).join('');
+  const q = (document.getElementById('alumni-buscar').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const L = A.filter(filtros[_filtroAlumni].f).filter(a => !gv || a.generacion === gv)
+    .filter(a => !q || norm([a.nombre, a.universidad, a.carrera, a.trabajo, a.area, a.ciudad, a.proyecto, a.logros].join(' ')).indexOf(q) !== -1);
+  document.getElementById('alumni-titulo').textContent = 'Respuestas · ' + L.length;
+  const linea = (k, v) => v ? '<div class="alu-l"><span>' + k + '</span>' + escP(v) + '</div>' : '';
+  document.getElementById('alumni-lista').innerHTML = L.length ? L.map(function(a){
+    const hoy = [a.ocupacion, [a.carrera, a.universidad].filter(Boolean).join(' · '), a.trabajo].filter(Boolean).join(' — ');
+    const wa = a.whatsapp ? 'https://wa.me/' + a.whatsapp.slice(1) + '?text=' + encodeURIComponent('Hola ' + a.nombre.split(' ')[0] + ', soy Mate de ELECTI. ¡Gracias por llenar el censo de alumni!') : '';
+    return '<details class="alu"><summary><div class="alu-cab"><b>' + escP(a.nombre) + '</b><span>' + escP(a.generacion) + ' · ' + escP(a.ciudad) + '</span></div>' +
+      '<div class="alu-hoy">' + escP(hoy) + '</div>' +
+      '<div class="alu-tags">' + a.intereses.map(i => '<span class="badge badge-green">' + escP(INTERESES_ALUMNI[i]) + '</span>').join('') + (a.publicar && a.testimonio ? '<span class="badge badge-yellow">Testimonio ✓</span>' : '') + '</div></summary>' +
+      '<div class="alu-det">' + linea('Logros', a.logros) + linea('Proyecto en ELECTI', a.proyecto) + linea('Lo que más le sirvió', a.sirvio) +
+        linea('Testimonio' + (a.publicar ? ' (se puede publicar)' : ' (no publicar)'), a.testimonio) + linea('Puede aportar en', a.area) + linea('Tiempo', a.tiempo) +
+        linea('Redes', a.redes) + linea('Correo', a.correo) + linea('Respondió', a.fecha ? formatDate(a.fecha.slice(0, 10)) : '') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">' + (wa ? '<a class="btn btn-navy" target="_blank" rel="noopener" href="' + wa + '">WhatsApp</a>' : '') +
+        (tienePermiso('config') ? '<button class="btn btn-ghost" style="color:var(--red)" data-id="' + escP(a.id) + '" onclick="borrarAlumni(this.dataset.id)">Borrar</button>' : '') + '</div></div></details>';
+  }).join('') : '<p style="color:var(--gray);font-size:13.5px;padding:18px 0;text-align:center;">' + (A.length ? 'Nadie con ese filtro.' : 'Todavía no hay respuestas. Comparte el enlace del censo con tus alumni.') + '</p>';
+}
+async function borrarAlumni(id) {
+  if (!tienePermiso('config') || !/^web_[a-f0-9]{32}$/.test(id)) return;
+  const a = (_alumni || []).find(x => x.id === id); if (!a) return;
+  if (!confirm('¿Borrar la respuesta de ' + a.nombre + '? No se puede deshacer.')) return;
+  try { await window.fb.delDoc('alumni', id); } catch (e) { console.error(e); toast('⚠ No se pudo borrar'); return; }
+  _alumni = _alumni.filter(x => x.id !== id); registrar('config', 'Borró la respuesta del censo de ' + a.nombre); pintarAlumni(); toast('Respuesta borrada');
+}
+function exportarAlumni() {
+  const A = _alumni || []; if (!A.length) { toast('No hay respuestas'); return; }
+  const cab = ['Nombre', 'WhatsApp', 'Correo', 'Generación', 'Ciudad', 'Ocupación', 'Universidad', 'Carrera', 'Trabajo/emprendimiento', 'Logros', 'Redes', 'Proyecto en ELECTI', 'Lo que más le sirvió', 'Testimonio', 'Se puede publicar', 'Quiere volver como', 'Área', 'Tiempo', 'Fecha'];
+  const filas = A.map(a => [a.nombre, a.whatsapp, a.correo, a.generacion, a.ciudad, a.ocupacion, a.universidad, a.carrera, a.trabajo, a.logros, a.redes, a.proyecto, a.sirvio, a.testimonio, a.publicar ? 'Sí' : 'No', a.intereses.map(i => INTERESES_ALUMNI[i]).join(', '), a.area, a.tiempo, a.fecha.slice(0, 10)]);
+  descargarLibro([{ name: 'Alumni', data: [cab].concat(filas) }], 'ELECTI_alumni_' + fechaISO(new Date()) + '.xlsx');
 }
 
 // ─── ADMISIONES: inscripciones pendientes ───

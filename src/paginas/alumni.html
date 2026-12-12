@@ -1,0 +1,159 @@
+<!--
+titulo: Censo de alumni · ELECTI
+descripcion: Cinco generaciones de ELECTI. Cuéntanos dónde estás hoy y cómo quieres seguir siendo parte.
+compartir: Censo de alumni de ELECTI
+whatsapp: Hola, tengo una pregunta sobre el censo de alumni de ELECTI.
+ruta: /alumni/
+archivo: alumni/index.html
+noindex: si
+-->
+<div class="pg" id="pg-alumni">
+  <section class="pos al-censo">
+    <div class="wrap pos-in">
+      <div class="pos-txt">
+        <p class="eyebrow">Alumni · censo 2026</p>
+        <h1>Cinco generaciones.<br><span>¿Dónde estás hoy?</span></h1>
+        <p class="pos-lead">Pasaste por ELECTI y eso te hace parte de algo que sigue creciendo. Queremos saber qué estás haciendo, qué has logrado y cómo te gustaría seguir conectado con ELECTI y con Unión Estudiantil. Toma unos cinco minutos.</p>
+        <ul class="pos-datos">
+          <li><b>5 minutos</b><span>Lo que toma llenarlo</span></li>
+          <li><b>Privado</b><span>Solo lo lee coordinación</span></li>
+          <li><b>Tú decides</b><span>Qué se puede publicar</span></li>
+        </ul>
+      </div>
+
+      <form class="pos-form ac-form" id="form-alumni" novalidate>
+        <div class="ac-paso"><span>1</span>Tus datos</div>
+        <label class="pf"><span>Nombre completo</span>
+          <input name="nombre" autocomplete="name" required minlength="3" maxlength="80" placeholder="Ej.: Sofía Andrade"></label>
+        <label class="pf"><span>WhatsApp</span>
+          <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required placeholder="09XXXXXXXX"></label>
+        <label class="pf"><span>Correo <small>(opcional)</small></span>
+          <input name="correo" type="email" autocomplete="email" maxlength="100" placeholder="tu@correo.com"></label>
+        <div class="ac-dos">
+          <label class="pf"><span>¿En qué generación estuviste?</span>
+            <select name="generacion" required>
+              <option value="" disabled selected>Elige</option>
+              <option>1.ª generación</option><option>2.ª generación</option><option>3.ª generación</option><option>4.ª generación</option><option>5.ª generación</option><option>No estoy seguro</option>
+            </select></label>
+          <label class="pf"><span>¿Dónde vives hoy?</span>
+            <input name="ciudad" required minlength="2" maxlength="60" autocomplete="address-level2" placeholder="Ej.: Quito"></label>
+        </div>
+
+        <div class="ac-paso"><span>2</span>Qué haces hoy</div>
+        <label class="pf"><span>¿A qué te dedicas principalmente?</span>
+          <select name="ocupacion" required>
+            <option value="" disabled selected>Elige una opción</option>
+            <option>Estudio en la universidad</option><option>Estudio y trabajo</option><option>Trabajo</option><option>Tengo un emprendimiento</option><option>Todavía estoy en el colegio</option><option>Otro</option>
+          </select></label>
+        <div class="ac-dos">
+          <label class="pf"><span>Universidad <small>(si aplica)</small></span>
+            <input name="universidad" maxlength="80" placeholder="Ej.: USFQ"></label>
+          <label class="pf"><span>Carrera <small>(si aplica)</small></span>
+            <input name="carrera" maxlength="80" placeholder="Ej.: Derecho"></label>
+        </div>
+        <label class="pf"><span>Trabajo o emprendimiento <small>(si aplica)</small></span>
+          <input name="trabajo" maxlength="120" placeholder="Dónde y qué haces, o cómo se llama tu emprendimiento"></label>
+
+        <div class="ac-paso"><span>3</span>Tus logros</div>
+        <label class="pf"><span>¿De qué estás orgulloso desde que saliste de ELECTI?</span>
+          <textarea name="logros" maxlength="600" rows="3" placeholder="Becas, cargos, premios, proyectos propios, lo que sea importante para ti"></textarea></label>
+        <label class="pf"><span>LinkedIn o Instagram <small>(opcional)</small></span>
+          <input name="redes" maxlength="120" placeholder="Enlace o usuario"></label>
+
+        <div class="ac-paso"><span>4</span>Tu paso por ELECTI</div>
+        <label class="pf"><span>¿En qué proyecto trabajaste?</span>
+          <input name="proyecto" maxlength="120" placeholder="Ej.: UCulture"></label>
+        <label class="pf"><span>¿Qué fue lo que más te sirvió de ELECTI?</span>
+          <textarea name="sirvio" maxlength="600" rows="3"></textarea></label>
+        <label class="pf"><span>Si se lo contaras a alguien que está pensando entrar, ¿qué le dirías? <small>(opcional)</small></span>
+          <textarea name="testimonio" maxlength="600" rows="3"></textarea></label>
+        <label class="ac-check"><input type="checkbox" name="publicar"><span>ELECTI puede publicar mi testimonio y mis logros con mi nombre y foto en su web y redes.</span></label>
+
+        <div class="ac-paso"><span>5</span>Volver a ELECTI y a Unión</div>
+        <fieldset class="pf"><legend>¿Te gustaría…? <small>(marca todo lo que quieras)</small></legend>
+          <div class="ac-ops">
+            <label><input type="checkbox" name="interes" value="Mentor"><span>Ser mentor de la nueva generación</span></label>
+            <label><input type="checkbox" name="interes" value="Jurado"><span>Ser jurado en la defensa final</span></label>
+            <label><input type="checkbox" name="interes" value="Charlista"><span>Dar una charla o taller</span></label>
+            <label><input type="checkbox" name="interes" value="Equipo Unión"><span>Sumarme al equipo de Unión Estudiantil</span></label>
+            <label><input type="checkbox" name="interes" value="Referir"><span>Recomendar chicos para ELECTI</span></label>
+          </div></fieldset>
+        <div class="ac-dos">
+          <label class="pf"><span>¿En qué área podrías aportar?</span>
+            <input name="area" maxlength="120" placeholder="Ej.: diseño, finanzas, oratoria, eventos"></label>
+          <label class="pf"><span>¿Cuánto tiempo podrías dar?</span>
+            <select name="tiempo">
+              <option value="">Prefiero no decir</option>
+              <option>Solo eventos puntuales</option><option>1–2 horas al mes</option><option>1–2 horas por semana</option><option>Más de 2 horas por semana</option>
+            </select></label>
+        </div>
+
+        <label class="ac-check"><input type="checkbox" name="consentimiento" required><span>Acepto que ELECTI y Unión Estudiantil guarden estos datos para contactarme sobre la comunidad de alumni (<a href="/privacidad.html">política de privacidad</a>).</span></label>
+        <input class="pf-hp" name="hp_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="pf-err" id="ac-err" role="alert"></p>
+        <button class="btn btn-primary btn-lg pf-btn" type="submit" id="ac-btn">Enviar mis respuestas</button>
+      </form>
+
+      <div class="ac-listo" id="ac-listo" hidden>
+        <div class="ac-listo-ico" aria-hidden="true">✓</div>
+        <h2>¡Gracias!</h2>
+        <p>Recibimos tus respuestas. Seguir contando contigo es lo que hace que ELECTI crezca generación tras generación.</p>
+        <a class="btn btn-primary" href="/generacion/">Mira cómo va la 6.ª generación</a>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+(function(){
+  'use strict';
+  var f=document.getElementById('form-alumni'), err=document.getElementById('ac-err'), btn=document.getElementById('ac-btn');
+  var codigo=(new URLSearchParams(location.search).get('c')||'').trim();
+  var URL='https://firestore.googleapis.com/v1/projects/portal-electi/databases/(default)/documents/alumni?key=AIzaSyCeov2IPL6N_iT8qI3Eo_y2h1DKjWlATSg';
+  if(!/^[A-Za-z0-9]{8,40}$/.test(codigo)){
+    f.innerHTML='<p class="ac-sin">Este formulario se abre solo con el enlace que te envió coordinación. Si no lo tienes, escríbenos por WhatsApp al 096 289 3857.</p>';
+    return;
+  }
+  function tel(v){
+    v=(v||'').replace(/[^\d+]/g,'');
+    if(/^09\d{8}$/.test(v)) return '+593'+v.slice(1);
+    if(/^5939\d{8}$/.test(v)) return '+'+v;
+    return /^\+\d{9,15}$/.test(v) ? v : '';
+  }
+  function txt(n,max){ return (f.elements[n].value||'').trim().replace(/[<>`]/g,'').slice(0,max); }
+  f.addEventListener('submit', async function(e){
+    e.preventDefault(); err.textContent='';
+    if(f.elements.hp_web.value) return;
+    var d={
+      nombre:txt('nombre',80), whatsapp:tel(f.elements.whatsapp.value), correo:txt('correo',100),
+      generacion:f.elements.generacion.value, ciudad:txt('ciudad',60), ocupacion:f.elements.ocupacion.value,
+      universidad:txt('universidad',80), carrera:txt('carrera',80), trabajo:txt('trabajo',120),
+      logros:txt('logros',600), redes:txt('redes',120), proyecto:txt('proyecto',120), sirvio:txt('sirvio',600),
+      testimonio:txt('testimonio',600), area:txt('area',120), tiempo:f.elements.tiempo.value
+    };
+    if(d.nombre.length<3){ err.textContent='Escribe tu nombre completo.'; f.elements.nombre.focus(); return; }
+    if(!d.whatsapp){ err.textContent='Revisa tu número de WhatsApp (ej.: 0991234567).'; f.elements.whatsapp.focus(); return; }
+    if(d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)){ err.textContent='Revisa tu correo.'; f.elements.correo.focus(); return; }
+    if(!d.generacion){ err.textContent='Elige tu generación.'; f.elements.generacion.focus(); return; }
+    if(d.ciudad.length<2){ err.textContent='Escribe la ciudad donde vives.'; f.elements.ciudad.focus(); return; }
+    if(!d.ocupacion){ err.textContent='Cuéntanos a qué te dedicas.'; f.elements.ocupacion.focus(); return; }
+    if(!f.elements.consentimiento.checked){ err.textContent='Para enviar, acepta el uso de tus datos.'; return; }
+    var fields={};
+    Object.keys(d).forEach(function(k){ fields[k]={stringValue:d[k]}; });
+    var intereses=Array.from(f.querySelectorAll('input[name="interes"]:checked')).map(function(i){return {stringValue:i.value};});
+    fields.intereses={arrayValue:intereses.length?{values:intereses}:{}};
+    fields.publicar={booleanValue:!!f.elements.publicar.checked};
+    fields.consentimiento={booleanValue:true};
+    fields.codigo={stringValue:codigo};
+    fields.fecha={stringValue:new Date().toISOString()};
+    var bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
+    var id='web_'+Array.from(bytes,function(b){return b.toString(16).padStart(2,'0');}).join('');
+    btn.disabled=true; btn.textContent='Enviando…';
+    try{
+      var r=await fetch(URL+'&documentId='+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fields})});
+      if(r.ok){ f.hidden=true; document.getElementById('ac-listo').hidden=false; window.scrollTo({top:0,behavior:'smooth'}); return; }
+      err.textContent = r.status===403 ? 'Este enlace ya no está activo. Pide uno nuevo a coordinación por WhatsApp al 096 289 3857.' : 'No se pudo enviar. Intenta otra vez en un momento.';
+    }catch(x){ err.textContent='Sin conexión. Revisa tu internet e intenta otra vez.'; }
+    btn.disabled=false; btn.textContent='Enviar mis respuestas';
+  });
+})();
+</script>

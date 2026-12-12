@@ -330,7 +330,7 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       const DB=datos();DB.usuarios.al2.onboarding={hecho:false};DB.pagos.al3.mat=false;
       const {page,errores}=await abrir(browser,DB);
       const secciones=await page.evaluate(()=>[...document.querySelectorAll('#sidebar-nav .nav-section')].map(x=>x.textContent));
-      assert.deepEqual(secciones,['Inicio','Programa','Finanzas','Admisiones','Administración']);
+      assert.deepEqual(secciones,['Inicio','Programa','Finanzas','Admisiones','Comunidad','Administración']);
       assert.ok(await page.evaluate(()=>!!document.getElementById('nav-respaldo')&&document.getElementById('btn-backup').style.display==='none'));
       // Finanzas: pestañas y páginas separadas
       await page.evaluate(()=>navigate('pagares'));
@@ -515,6 +515,33 @@ async function test(n,f){await f();passed++;console.log('OK '+n);}
       assert.equal(await page.evaluate(()=>__FAKE_DB.usuarios.al1.suspensionModo),'acuerdo');
       await page.evaluate(()=>toggleSuspension('al1'));await page.waitForTimeout(250);
       assert.ok(await page.evaluate(()=>!('suspensionModo' in __FAKE_DB.usuarios.al1)));
+      assert.deepEqual(errores,[]);await page.close();
+    });
+    await test('alumni: enlace del censo, filtros, búsqueda y sin inyección',async()=>{
+      const DB=datos();
+      DB.alumni={
+        web_00000000000000000000000000000001:{nombre:'Daya Sánchez',whatsapp:'+593991112222',generacion:'5.ª generación',ciudad:'Quito',ocupacion:'Estudio en la universidad',universidad:'PUCE',carrera:'Derecho',intereses:['Mentor','Equipo Unión'],publicar:true,testimonio:'Me cambió la vida',fecha:'2026-12-11T10:00:00Z',consentimiento:true,codigo:'x'},
+        web_00000000000000000000000000000002:{nombre:'<img src=x onerror="window.__pwn=1">',whatsapp:'javascript:alert(1)',generacion:'4.ª generación',ciudad:'Ambato',ocupacion:'Trabajo',trabajo:'Diseñador',intereses:['Hackear','Jurado'],fecha:'2026-12-10T10:00:00Z',consentimiento:true,codigo:'x'}};
+      const {page,errores}=await abrir(browser,DB);
+      await page.evaluate(()=>{window.confirm=()=>true;navigate('alumni');});
+      await page.waitForFunction(()=>_alumni!==null,null,{timeout:5000});
+      assert.match(await page.evaluate(()=>document.getElementById('alumni-stats').textContent),/Respuestas2/);
+      assert.match(await page.evaluate(()=>document.getElementById('censo-enlace').textContent),/cerrado/);
+      await page.evaluate(()=>cambiarCenso(true));await page.waitForTimeout(150);
+      const cfg=await page.evaluate(()=>__FAKE_DB.config.alumni);
+      assert.equal(cfg.activo,true);assert.match(cfg.codigo,/^[A-Za-z0-9]{12}$/);
+      assert.match(await page.evaluate(()=>document.getElementById('censo-enlace').textContent),/alumni\/\?c=/);
+      await page.evaluate(()=>{_filtroAlumni='Mentor';pintarAlumni();});
+      let t=await page.evaluate(()=>document.getElementById('alumni-lista').textContent);
+      assert.match(t,/Daya/);assert.ok(!/Ambato/.test(t));
+      await page.evaluate(()=>{_filtroAlumni='todos';document.getElementById('alumni-buscar').value='disenador';pintarAlumni();});
+      t=await page.evaluate(()=>document.getElementById('alumni-lista').textContent);
+      assert.match(t,/Ambato/);assert.ok(!/Daya/.test(t));
+      assert.equal(await page.evaluate(()=>window.__pwn),undefined);
+      assert.equal(await page.evaluate(()=>document.querySelectorAll('#alumni-lista img').length),0);
+      assert.ok(await page.evaluate(()=>!document.getElementById('alumni-lista').innerHTML.includes('javascript:')));
+      assert.deepEqual(await page.evaluate(()=>_alumni.find(a=>a.ciudad==='Ambato').intereses),['Jurado']);
+      assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#sidebar-nav .nav-section')].some(x=>x.textContent==='Comunidad')));
       assert.deepEqual(errores,[]);await page.close();
     });
     await test('con la carga incompleta no se da nada por guardado',async()=>{
