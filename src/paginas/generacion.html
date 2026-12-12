@@ -1,56 +1,80 @@
 <!--
-titulo: 6.ª generación en vivo · El avance semana a semana — ELECTI
-descripcion: Sigue a la 6.ª generación de ELECTI en Quito: en qué semana y en qué fase va, el entregable de cada semana y lo que falta para la graduación.
+titulo: La 6.ª generación, en vivo — ELECTI
+descripcion: Sigue el viaje de la 6.ª generación de ELECTI en Quito: en qué están ahora, qué viene y cómo un grupo de jóvenes convierte una idea en un proyecto real en 24 semanas.
 compartir: La 6.ª generación de ELECTI, en vivo
-whatsapp: Hola, vi el avance de la 6.a generacion y quiero entrar a la lista de espera de ELECTI.
+imagen: /assets/fotos/sexta-generacion-sm.jpg
+whatsapp: Hola, vi el viaje de la 6.a generacion y quiero estar en la proxima de ELECTI.
 ruta: /generacion/
 archivo: generacion/index.html
 -->
 <div class="pg" id="pg-generacion">
 
-  <!-- ══ CABECERA ══ -->
-  <section class="ph gen-ph on-dark">
-    <div class="wrap ph-in">
+  <!-- ══ PORTADA: la generación ══ -->
+  <section class="gp-hero on-dark">
+    <img class="gp-hero-foto" src="/assets/fotos/sexta-generacion.jpg" srcset="/assets/fotos/sexta-generacion-sm.jpg 1000w, /assets/fotos/sexta-generacion.jpg 2200w" sizes="100vw"
+         width="2200" height="1238" fetchpriority="high" decoding="async" alt="La 6.ª generación de ELECTI el día de su inauguración, cada uno con su cuaderno">
+    <div class="wrap gp-hero-in">
       <div class="miga"><a href="/">Inicio</a><span>/</span>6.ª generación</div>
-      <h1>La 6.ª generación,<br><span class="grad">semana a semana.</span></h1>
-      <p>Veinticuatro semanas de clase y un proyecto real al final. Esta página se actualiza sola: muestra en qué semana va la generación, qué entrega y cuánto le falta.</p>
+      <p class="gx-k"><span class="gx-dot"></span><span data-gen="chip">En vivo</span></p>
+      <h1>La 6.ª<br>generación.</h1>
+      <p class="gp-hero-p">Empezaron el 1 de diciembre con una idea de lo que podían lograr. En 24 semanas van a diseñar, financiar y ejecutar un proyecto real. Esta página cuenta su viaje mientras ocurre.</p>
     </div>
-    <div class="wrap gen-tarjeta-wrap">
-      <div class="gv gv-osc" data-gen-tarjeta>
-        <div class="gv-top"><span class="gv-pill"><i></i>En curso</span><span class="gv-gen">6.ª generación · Quito</span></div>
-        <div class="gv-main"><div><h3 class="gv-tit">24 semanas, seis fases</h3></div></div>
+  </section>
+
+  <!-- ══ AHORA MISMO ══ -->
+  <section class="pad-sm gp-ahora"><div class="wrap">
+    <div class="ga">
+      <div class="ga-anillo" data-gen="anillo"></div>
+      <div class="ga-txt">
+        <p class="eyebrow">Ahora mismo</p>
+        <h2 class="ga-frase" data-gen="frase">Su viaje ya empezó.</h2>
+        <p class="ga-estado" data-gen="estado">24 semanas · 6 fases · 1 proyecto real</p>
+        <div class="ga-datos">
+          <div><span>En qué trabajan esta semana</span><b data-gen="esta-semana">El primer entregable de la fase.</b></div>
+          <div><span>Su proyecto</span><b data-gen="proyecto">Lo eligen en la fase Decidir.</b></div>
+        </div>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- ══ EL VIAJE ══ -->
+  <section class="pad gp-viaje on-dark">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow on-dark">El viaje</p>
+        <h2 class="h-section">De una idea<br>a un proyecto <span class="grad">que sí ocurre.</span></h2>
+        <p class="lead">Seis fases de cuatro semanas. Ninguna se salta: cada una termina con algo concreto aprobado. Así avanza la 6.ª generación.</p>
+      </div>
+      <div class="gr">
+        <div class="gr-linea" aria-hidden="true"><i></i></div>
+        <ol class="gr-fases" data-gen="fases" aria-label="Las seis fases de la 6.ª generación"></ol>
       </div>
     </div>
   </section>
 
-  <!-- ══ CIFRAS ══ -->
-  <section class="pad-sm"><div class="wrap">
-    <div class="gen-cifras rv" id="gen-cifras"></div>
-
-    <div class="gen-dos">
-      <div class="gen-col rv">
-        <p class="eyebrow">El calendario</p>
-        <h2 class="h-section" style="font-size:clamp(28px,3.4vw,40px)">Cada semana,<br>un entregable.</h2>
-        <p class="lead">Cada fase dura cuatro semanas y termina con un entregable aprobado. Las semanas de feriado no cuentan: el calendario se corre y ninguna fase pierde tiempo.</p>
-        <div class="gen-proy">
-          <span>El proyecto de la generación</span>
-          <b id="gen-proyecto">Se elige en la semana 6</b>
-          <p>En la fase Decidir, la generación valida tres ideas y elige una. Desde ahí, todo el ciclo gira alrededor de ese proyecto hasta ejecutarlo de verdad.</p>
-        </div>
-        <a class="btn btn-ghost" href="/malla/">Ver qué se aprende cada semana</a>
+  <!-- ══ LO QUE YA SALIÓ DE AQUÍ ══ -->
+  <section class="pad-sm gp-antes"><div class="wrap">
+    <div class="gp-antes-in">
+      <div>
+        <p class="eyebrow">Antes que ellos</p>
+        <h2 class="h-section" style="font-size:clamp(30px,4vw,46px)">Cinco generaciones<br>ya lo hicieron.</h2>
+        <p class="lead">Cada generación termina con un proyecto ejecutado de verdad, con auspiciantes, público y cuentas claras.</p>
       </div>
-      <ol class="gen-linea rv rv-d1" id="gen-linea" aria-label="Las 24 semanas de la 6.ª generación"></ol>
+      <div class="gp-proys">
+        <span class="gp-proys-k">Algunos proyectos que salieron de ELECTI</span>
+        <b>UCulture</b><b>UProm</b><b>Ulympic Games</b>
+      </div>
     </div>
   </div></section>
 
   <!-- ══ CIERRE ══ -->
   <section class="pad-sm"><div class="wrap">
-    <div class="cierre rv">
+    <div class="cierre">
       <div class="cierre-in">
-        <h3>La 7.ª generación<br><span class="grad">puede ser la tuya.</span></h3>
-        <p>Únete a la lista de espera y te avisamos primero cuando abramos la próxima convocatoria.</p>
+        <h3>El próximo viaje<br><span class="grad">puede ser el tuyo.</span></h3>
+        <p>La 7.ª generación todavía no tiene fecha. Únete a la lista de espera y te avisamos primero.</p>
         <a href="/postular/" class="btn btn-primary btn-lg">
-          Unirme a la lista
+          Quiero ser de la 7.ª
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </a>
       </div>

@@ -694,75 +694,103 @@ function genEstado(hoy) {
   }
   return r;
 }
-function genDia(d) { return d.toLocaleDateString('es-EC', { day: 'numeric', month: 'short' }).replace('.', ''); }
-function genRango(s) { return genDia(s.desde) + ' – ' + genDia(genMas(s.desde, 4)); }   // martes a sábado
 
-function genTarjeta(e) {
-  var num = GENERACION.numero + '.ª generación';
-  var titulo, sub, cifra3;
-  var restan = 24 - e.hechas - (e.estado === 'curso' ? 1 : 0);
-  if (e.estado === 'antes') { titulo = 'Empieza el ' + genDia(e.cal.semanas[0].desde); sub = 'Fase 1 · ' + GEN_FASES[0]; }
-  else if (e.estado === 'fin') { titulo = 'Ciclo completo'; sub = '24 semanas cumplidas'; }
-  else if (e.estado === 'pausa') { titulo = 'Pausa: ' + e.pausa.nombre; sub = 'Volvemos el ' + genDia(e.pausa.hasta) + ' con la semana ' + (e.semana + 1); }
-  else { titulo = 'Semana ' + e.semana + ' de 24'; sub = 'Fase ' + Math.ceil(e.semana / 4) + ' · ' + GEN_FASES[Math.ceil(e.semana / 4) - 1]; }
-  var celdas = e.cal.semanas.map(function (s) {
-    var cls = 'gv-c f' + s.fase + (s.n <= e.hechas ? ' hecha' : '') + (e.estado === 'curso' && s.n === e.semana ? ' hoy' : '');
-    return '<span class="' + cls + '" title="Semana ' + s.n + ': ' + s.entregable + '"></span>';
-  }).join('');
-  var bandas = GEN_FASES.map(function (f, i) {
-    var act = e.estado === 'curso' && Math.ceil(e.semana / 4) === i + 1;
-    return '<span class="gv-b' + (act ? ' act' : '') + (e.hechas >= (i + 1) * 4 ? ' ok' : '') + '">' + f + '</span>';
-  }).join('');
-  var esta = e.estado === 'curso' ? GEN_ENTREGABLES[e.semana - 1] : e.estado === 'pausa' ? GEN_ENTREGABLES[e.semana] : e.estado === 'antes' ? GEN_ENTREGABLES[0] : 'Graduación';
-  return '<div class="gv-top"><span class="gv-pill"><i></i>' + (e.estado === 'curso' ? 'En vivo' : e.estado === 'pausa' ? 'En pausa' : e.estado === 'fin' ? 'Completada' : 'Próximamente') + '</span><span class="gv-gen">' + num + ' · Quito</span></div>' +
-    '<div class="gv-main"><div><h3 class="gv-tit">' + titulo + '</h3><p class="gv-sub">' + sub + '</p></div>' +
-    '<div class="gv-pct"><b>' + e.pct + '<small>%</small></b><span>del ciclo</span></div></div>' +
-    '<div class="gv-barra" role="img" aria-label="Avance: ' + e.pct + ' % de las 24 semanas">' + celdas + '</div>' +
-    '<div class="gv-bandas" aria-hidden="true">' + bandas + '</div>' +
-    '<div class="gv-datos"><div><span>' + (e.estado === 'pausa' || e.estado === 'antes' ? 'Próximo entregable' : 'Entregable de esta semana') + '</span><b>' + esta + '</b></div>' +
-    '<div><span>El proyecto</span><b>' + (GENERACION.proyecto ? GENERACION.proyecto : (e.hechas >= 6 ? 'Elegido · pronto lo contamos' : 'Se elige en la semana 6')) + '</b></div>' +
-    '<div><span>Faltan</span><b>' + (e.estado === 'fin' ? 'Nada: ¡a graduarse!' : restan + (restan === 1 ? ' semana de clase' : ' semanas de clase')) + '</b></div></div>';
+/* Lo que se le cuenta a quien visita: qué está viviendo la generación, en
+   palabras de afuera, no de la malla. */
+var GEN_VIAJE = [
+  { f: 'Explorar', t: 'Mirar su ciudad con otros ojos', ahora: 'Están saliendo a descubrir los problemas reales de su ciudad.',
+    d: 'Identifican los problemas que más les molestan, los ordenan y llegan con tres ideas de proyecto.', foto: 'taller-ideacion-sm.jpg' },
+  { f: 'Decidir', t: 'Elegir una sola idea', ahora: 'Están eligiendo el proyecto que van a hacer realidad.',
+    d: 'Validan las ideas con datos y con la gente a la que quieren ayudar, y se quedan con una.', foto: 'equipo-mesa-sm.jpg' },
+  { f: 'Planificar', t: 'Convertir la idea en un plan', ahora: 'Están convirtiendo su idea en un plan con presupuesto real.',
+    d: 'Objetivos, cronograma y un presupuesto con cotizaciones de verdad. Nada queda en el aire.', foto: 'pizarra-equipo-sm.jpg' },
+  { f: 'Conseguir', t: 'Salir a buscar apoyo', ahora: 'Están consiguiendo auspiciantes y lanzando su campaña.',
+    d: 'Diseñan la identidad del proyecto, negocian con auspiciantes y salen a contarlo.', foto: 'pitch-proyector-sm.jpg' },
+  { f: 'Ejecutar', t: 'Hacerlo realidad', ahora: 'Están ejecutando su proyecto, en la calle y con su gente.',
+    d: 'El proyecto sale del papel: logística, equipo en terreno y docentes acompañando.', foto: 'salida-terreno-sm.jpg' },
+  { f: 'Cerrar y proyectar', t: 'Rendir cuentas y graduarse', ahora: 'Están midiendo su impacto y preparando su defensa ante un jurado.',
+    d: 'Miden lo que lograron, rinden cuentas al auspiciante y defienden su trabajo ante un jurado. Después, la graduación.', foto: 'graduacion-birretes-2-sm.jpg' }
+];
+var GEN_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function genDia(d) { return d.getDate() + ' de ' + GEN_MESES[d.getMonth()]; }
+function genMesCorto(d) { return GEN_MESES[d.getMonth()].slice(0, 3); }
+function genFrase(e) {
+  if (e.estado === 'antes') return 'La 6.ª generación empieza el ' + genDia(e.cal.semanas[0].desde) + '.';
+  if (e.estado === 'fin') return 'Lo lograron: la 6.ª generación completó su viaje.';
+  if (e.estado === 'pausa') return 'De vacaciones por ' + e.pausa.nombre.replace(/^Vacaciones de /, '').replace(/^Feriado de /, '') + '. Vuelven el ' + genDia(e.pausa.hasta) + '.';
+  return GEN_VIAJE[Math.ceil(e.semana / 4) - 1].ahora;
+}
+function genFaseActual(e) { return e.estado === 'curso' ? Math.ceil(e.semana / 4) : e.estado === 'pausa' ? Math.ceil((e.semana + 1) / 4) : e.estado === 'fin' ? 7 : 0; }
+// Barra de seis tramos: lo recorrido, dónde están y lo que falta
+function genViaje(e) {
+  var fa = genFaseActual(e);
+  return '<div class="gx-tramos">' + GEN_VIAJE.map(function (v, i) {
+    var n = i + 1, lleno = e.hechas >= n * 4 ? 100 : (n === fa ? Math.max(4, Math.round((e.pct * 24 / 100 - i * 4) / 4 * 100)) : 0);
+    if (e.estado === 'fin') lleno = 100;
+    return '<div class="gx-tramo' + (n < fa ? ' ok' : n === fa ? ' ahora' : '') + '">' +
+      '<div class="gx-pista"><i style="width:' + Math.min(100, lleno) + '%"></i>' + (n === fa && e.estado !== 'fin' ? '<b class="gx-aqui" style="left:' + Math.min(100, lleno) + '%"><span>Están aquí</span></b>' : '') + '</div>' +
+      '<div class="gx-et"><em>0' + n + '</em>' + v.f + '</div></div>';
+  }).join('') + '</div>';
+}
+function genEstadoCorto(e) {
+  if (e.estado === 'curso') return 'Semana ' + e.semana + ' de 24 · Fase ' + Math.ceil(e.semana / 4) + ', ' + GEN_FASES[Math.ceil(e.semana / 4) - 1];
+  if (e.estado === 'pausa') return 'Semana ' + e.semana + ' de 24 · en pausa';
+  if (e.estado === 'fin') return '24 de 24 semanas';
+  return '24 semanas · 6 fases · 1 proyecto real';
+}
+function genAnillo(e) {
+  var r = 52, c = 2 * Math.PI * r, off = c * (1 - e.pct / 100);
+  return '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="' + r + '" class="ga-fondo"/>' +
+    '<circle cx="60" cy="60" r="' + r + '" class="ga-arco" style="stroke-dasharray:' + c.toFixed(1) + ';--off:' + off.toFixed(1) + '"/></svg>' +
+    '<div class="ga-tx"><b>' + e.pct + '<small>%</small></b><span>del viaje</span></div>';
 }
 
 (function () {
   try {
-    var e = genEstado();
-    var t = document.querySelectorAll('[data-gen-tarjeta]');
-    for (var i = 0; i < t.length; i++) t[i].innerHTML = genTarjeta(e);
-    // El mapa de 24 semanas de la portada marca dónde va la generación
-    var celdas = document.querySelectorAll('.ml-mapa .ml-c');
+    var e = genEstado(), q = function (s) { return document.querySelectorAll(s); }, i;
+    var fa = genFaseActual(e);
+    q('[data-gen="frase"]').forEach(function (el) { el.textContent = genFrase(e); });
+    q('[data-gen="estado"]').forEach(function (el) { el.textContent = genEstadoCorto(e); });
+    q('[data-gen="viaje"]').forEach(function (el) { el.innerHTML = genViaje(e); });
+    q('[data-gen="anillo"]').forEach(function (el) { el.innerHTML = genAnillo(e); });
+    q('[data-gen="chip"]').forEach(function (el) { el.textContent = e.estado === 'curso' ? 'En vivo · semana ' + e.semana + ' de 24' : e.estado === 'pausa' ? 'En pausa · vuelven el ' + genDia(e.pausa.hasta) : e.estado === 'fin' ? 'Viaje completado' : 'Muy pronto'; });
+    q('[data-gen="esta-semana"]').forEach(function (el) {
+      var n = e.estado === 'curso' ? e.semana : Math.min(24, e.semana + 1);
+      el.textContent = e.estado === 'fin' ? 'Defensa ante jurado y graduación.' : GEN_ENTREGABLES[n - 1] + '.';
+    });
+    q('[data-gen="proyecto"]').forEach(function (el) {
+      var s6 = e.cal.semanas[5];
+      el.textContent = GENERACION.proyecto || (e.hechas >= 6 ? 'Ya lo eligieron. Muy pronto te lo contamos.' : 'Lo eligen la semana del ' + genDia(s6.desde) + '.');
+    });
+    // El recorrido completo, fase por fase
+    q('[data-gen="fases"]').forEach(function (el) {
+      el.innerHTML = GEN_VIAJE.map(function (v, k) {
+        var n = k + 1, sem = e.cal.semanas.slice(k * 4, k * 4 + 4);
+        var rango = genMesCorto(sem[0].desde) === genMesCorto(sem[3].desde) ? GEN_MESES[sem[0].desde.getMonth()] : genMesCorto(sem[0].desde) + ' – ' + genMesCorto(sem[3].desde);
+        var est = n < fa || e.estado === 'fin' ? 'ok' : n === fa ? 'ahora' : 'prox';
+        var pausa = e.cal.pausas.filter(function (p) { return p.antes > k * 4 && p.antes < k * 4 + 4; })[0];
+        return '<li class="gf ' + est + '"><div class="gf-punto" aria-hidden="true">' + (est === 'ok' ? '✓' : n) + '</div>' +
+          '<article class="gf-card"><div class="gf-foto"><img src="/assets/fotos/' + v.foto + '" alt="" loading="lazy" decoding="async" width="620" height="465">' +
+          '<span class="gf-estado">' + (est === 'ok' ? 'Cumplida' : est === 'ahora' ? '● Ahora' : 'Próximamente') + '</span></div>' +
+          '<div class="gf-tx"><span class="gf-k">Fase ' + n + ' · ' + v.f + ' · <i>' + rango + '</i></span><h3>' + v.t + '</h3><p>' + v.d + '</p>' +
+          (pausa ? '<span class="gf-pausa">Con pausa: ' + pausa.nombre + '</span>' : '') + '</div></article></li>';
+      }).join('');
+      var lp = el.parentNode.querySelector('.gr-linea i');
+      if (lp) lp.style.setProperty('--fin', (e.estado === 'fin' ? 100 : Math.max(0, (fa - 0.5) / 6 * 100)) + '%');
+    });
+    // Animación al entrar en pantalla
+    var anim = q('.gx-viaje, .ga, .gr');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('gen-on'); io.unobserve(x.target); } }); }, { threshold: .25 });
+      for (i = 0; i < anim.length; i++) io.observe(anim[i]);
+    } else for (i = 0; i < anim.length; i++) anim[i].classList.add('gen-on');
+    // Mapa de 24 semanas de la portada
+    var celdas = q('.ml-mapa .ml-c');
     if (celdas.length === 24 && e.estado !== 'antes') {
-      for (var j = 0; j < 24; j++) {
-        if (j + 1 <= e.hechas) celdas[j].classList.add('ml-hecha');
-        if (e.estado === 'curso' && j + 1 === e.semana) { celdas[j].classList.add('ml-hoy'); celdas[j].setAttribute('aria-current', 'step'); }
+      for (i = 0; i < 24; i++) {
+        if (i + 1 <= e.hechas) celdas[i].classList.add('ml-hecha');
+        if (e.estado === 'curso' && i + 1 === e.semana) { celdas[i].classList.add('ml-hoy'); celdas[i].setAttribute('aria-current', 'step'); }
       }
     }
-    // Línea de tiempo completa (página de la generación)
-    var lt = document.getElementById('gen-linea');
-    if (lt) {
-      var html = '', c = e.cal, pi = 0;
-      c.semanas.forEach(function (s, k) {
-        while (pi < c.pausas.length && c.pausas[pi].antes === k) {
-          var p = c.pausas[pi++];
-          html += '<li class="gl-pausa"><span>' + p.nombre + '</span><em>' + genDia(p.desde) + ' – ' + genDia(genMas(p.hasta, -3)) + ' · sin clases</em></li>';
-        }
-        if (k % 4 === 0) html += '<li class="gl-fase f' + s.fase + '"><b>Fase ' + s.fase + '</b> ' + GEN_FASES[s.fase - 1] + '</li>';
-        var est = s.n <= e.hechas ? 'hecha' : (e.estado === 'curso' && s.n === e.semana ? 'hoy' : 'prox');
-        html += '<li class="gl-sem ' + est + '"><span class="gl-n">' + s.n + '</span><div class="gl-tx"><b>' + s.entregable + '</b><em>' + genRango(s) +
-          (est === 'hoy' ? ' · <strong>estamos aquí</strong>' : est === 'hecha' ? ' · cumplida' : '') + '</em></div></li>';
-      });
-      lt.innerHTML = html;
-      var gp = document.getElementById('gen-proyecto');
-      if (gp) gp.textContent = GENERACION.proyecto || (e.hechas >= 6 ? 'Elegido · pronto lo contamos' : 'Se elige en la semana 6');
-      var cifras = document.getElementById('gen-cifras');
-      if (cifras) {
-        var hechasCur = e.hechas + (e.estado === 'curso' ? 1 : 0);
-        cifras.innerHTML =
-          '<div><b>' + e.hechas + '</b><span>' + (e.hechas === 1 ? 'semana cumplida' : 'semanas cumplidas') + '</span></div>' +
-          '<div><b>' + (e.hechas * 2) + '</b><span>sesiones en vivo</span></div>' +
-          '<div><b>' + Math.min(6, Math.floor(e.hechas / 4)) + ' de 6</b><span>fases superadas</span></div>' +
-          '<div><b>' + Math.max(0, 24 - hechasCur) + '</b><span>semanas por delante</span></div>';
-      }
-    }
-  } catch (err) { /* si algo falla, la página sigue igual sin el avance */ }
+  } catch (err) { /* si algo falla, la página queda con su texto fijo */ }
 })();
