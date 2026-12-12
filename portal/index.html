@@ -6640,7 +6640,7 @@ function limpiarRespuesta(r) {
   const t = (x, n) => String(x == null ? '' : x).slice(0, n || 600);
   return { id: t(r._id, 60), nombre: t(r.nombre, 80), whatsapp: /^\+[0-9]{9,15}$/.test(r.whatsapp || '') ? r.whatsapp : '', correo: t(r.correo, 100),
     generacion: t(r.generacion, 30), ciudad: t(r.ciudad, 60), ocupacion: t(r.ocupacion, 40), universidad: t(r.universidad, 80), carrera: t(r.carrera, 80),
-    trabajo: t(r.trabajo, 120), logros: t(r.logros), redes: t(r.redes, 120), proyecto: t(r.proyecto, 120), sirvio: t(r.sirvio), testimonio: t(r.testimonio),
+    trabajo: t(r.trabajo, 120), logros: t(r.logros), redes: t(r.redes, 120), proyecto: t(r.proyecto, 120), recuerdo: t(r.recuerdo), sirvio: t(r.sirvio), testimonio: t(r.testimonio),
     area: t(r.area, 120), tiempo: t(r.tiempo, 40), publicar: r.publicar === true,
     intereses: (Array.isArray(r.intereses) ? r.intereses : []).filter(x => Object.prototype.hasOwnProperty.call(INTERESES_ALUMNI, x)), fecha: t(r.fecha, 40) };
 }
@@ -6708,7 +6708,7 @@ function pintarAlumni() {
   const q = (document.getElementById('alumni-buscar').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const L = A.filter(filtros[_filtroAlumni].f).filter(a => !gv || a.generacion === gv)
-    .filter(a => !q || norm([a.nombre, a.universidad, a.carrera, a.trabajo, a.area, a.ciudad, a.proyecto, a.logros].join(' ')).indexOf(q) !== -1);
+    .filter(a => !q || norm([a.nombre, a.universidad, a.carrera, a.trabajo, a.area, a.ciudad, a.proyecto, a.logros, a.recuerdo].join(' ')).indexOf(q) !== -1);
   document.getElementById('alumni-titulo').textContent = 'Respuestas · ' + L.length;
   const linea = (k, v) => v ? '<div class="alu-l"><span>' + k + '</span>' + escP(v) + '</div>' : '';
   document.getElementById('alumni-lista').innerHTML = L.length ? L.map(function(a){
@@ -6717,7 +6717,7 @@ function pintarAlumni() {
     return '<details class="alu"><summary><div class="alu-cab"><b>' + escP(a.nombre) + '</b><span>' + escP(a.generacion) + ' · ' + escP(a.ciudad) + '</span></div>' +
       '<div class="alu-hoy">' + escP(hoy) + '</div>' +
       '<div class="alu-tags">' + a.intereses.map(i => '<span class="badge badge-green">' + escP(INTERESES_ALUMNI[i]) + '</span>').join('') + (a.publicar && a.testimonio ? '<span class="badge badge-yellow">Testimonio ✓</span>' : '') + '</div></summary>' +
-      '<div class="alu-det">' + linea('Logros', a.logros) + linea('Proyecto en ELECTI', a.proyecto) + linea('Lo que más le sirvió', a.sirvio) +
+      '<div class="alu-det">' + linea('Logros', a.logros) + linea('Proyecto en ELECTI', a.proyecto) + linea('Su recuerdo de ELECTI', a.recuerdo) + linea('Lo que más le sirvió', a.sirvio) +
         linea('Testimonio' + (a.publicar ? ' (se puede publicar)' : ' (no publicar)'), a.testimonio) + linea('Puede aportar en', a.area) + linea('Tiempo', a.tiempo) +
         linea('Redes', a.redes) + linea('Correo', a.correo) + linea('Respondió', a.fecha ? formatDate(a.fecha.slice(0, 10)) : '') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">' + (wa ? '<a class="btn btn-navy" target="_blank" rel="noopener" href="' + wa + '">WhatsApp</a>' : '') +
@@ -6733,8 +6733,8 @@ async function borrarAlumni(id) {
 }
 function exportarAlumni() {
   const A = _alumni || []; if (!A.length) { toast('No hay respuestas'); return; }
-  const cab = ['Nombre', 'WhatsApp', 'Correo', 'Generación', 'Ciudad', 'Ocupación', 'Universidad', 'Carrera', 'Trabajo/emprendimiento', 'Logros', 'Redes', 'Proyecto en ELECTI', 'Lo que más le sirvió', 'Testimonio', 'Se puede publicar', 'Quiere volver como', 'Área', 'Tiempo', 'Fecha'];
-  const filas = A.map(a => [a.nombre, a.whatsapp, a.correo, a.generacion, a.ciudad, a.ocupacion, a.universidad, a.carrera, a.trabajo, a.logros, a.redes, a.proyecto, a.sirvio, a.testimonio, a.publicar ? 'Sí' : 'No', a.intereses.map(i => INTERESES_ALUMNI[i]).join(', '), a.area, a.tiempo, a.fecha.slice(0, 10)]);
+  const cab = ['Nombre', 'WhatsApp', 'Correo', 'Generación', 'Ciudad', 'Ocupación', 'Universidad', 'Carrera', 'Trabajo/emprendimiento', 'Logros', 'Redes', 'Proyecto en ELECTI', 'Recuerdo', 'Lo que más le sirvió', 'Testimonio', 'Se puede publicar', 'Quiere volver como', 'Área', 'Tiempo', 'Fecha'];
+  const filas = A.map(a => [a.nombre, a.whatsapp, a.correo, a.generacion, a.ciudad, a.ocupacion, a.universidad, a.carrera, a.trabajo, a.logros, a.redes, a.proyecto, a.recuerdo, a.sirvio, a.testimonio, a.publicar ? 'Sí' : 'No', a.intereses.map(i => INTERESES_ALUMNI[i]).join(', '), a.area, a.tiempo, a.fecha.slice(0, 10)]);
   descargarLibro([{ name: 'Alumni', data: [cab].concat(filas) }], 'ELECTI_alumni_' + fechaISO(new Date()) + '.xlsx');
 }
 

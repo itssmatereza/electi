@@ -648,7 +648,7 @@ service cloud.firestore {
     match /alumni/{id} {
       allow create: if id.matches('^web_[a-f0-9]{32}$')
         && request.resource.data.keys().hasOnly(['nombre', 'whatsapp', 'correo', 'generacion', 'ciudad', 'ocupacion',
-             'universidad', 'carrera', 'trabajo', 'logros', 'redes', 'proyecto', 'sirvio', 'testimonio', 'area', 'tiempo',
+             'universidad', 'carrera', 'trabajo', 'logros', 'redes', 'proyecto', 'recuerdo', 'sirvio', 'testimonio', 'area', 'tiempo',
              'intereses', 'publicar', 'consentimiento', 'codigo', 'fecha'])
         && request.resource.data.keys().hasAll(['nombre', 'whatsapp', 'generacion', 'ciudad', 'ocupacion', 'consentimiento', 'codigo', 'fecha'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 80
@@ -664,6 +664,7 @@ service cloud.firestore {
         && textoCorto(request.resource.data, 'carrera', 80) && textoCorto(request.resource.data, 'trabajo', 120)
         && textoCorto(request.resource.data, 'logros', 600) && textoCorto(request.resource.data, 'redes', 120)
         && textoCorto(request.resource.data, 'proyecto', 120) && textoCorto(request.resource.data, 'sirvio', 600)
+        && textoCorto(request.resource.data, 'recuerdo', 600)
         && textoCorto(request.resource.data, 'testimonio', 600) && textoCorto(request.resource.data, 'area', 120)
         && textoCorto(request.resource.data, 'tiempo', 40)
         && request.resource.data.codigo is string

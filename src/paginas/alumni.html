@@ -1,159 +1,465 @@
 <!--
-titulo: Censo de alumni · ELECTI
-descripcion: Cinco generaciones de ELECTI. Cuéntanos dónde estás hoy y cómo quieres seguir siendo parte.
-compartir: Censo de alumni de ELECTI
-whatsapp: Hola, tengo una pregunta sobre el censo de alumni de ELECTI.
+titulo: Una carta para ti · Alumni ELECTI
+descripcion: Pasaste por ELECTI y eso no se olvida. Abre tu carta.
+compartir: Tienes una carta de ELECTI
+imagen: /assets/inauguracion/compartir.jpg
+whatsapp: Hola, tengo una pregunta sobre la carta de alumni de ELECTI.
 ruta: /alumni/
 archivo: alumni/index.html
 noindex: si
 -->
-<div class="pg" id="pg-alumni">
-  <section class="pos al-censo">
-    <div class="wrap pos-in">
-      <div class="pos-txt">
-        <p class="eyebrow">Alumni · censo 2026</p>
-        <h1>Cinco generaciones.<br><span>¿Dónde estás hoy?</span></h1>
-        <p class="pos-lead">Pasaste por ELECTI y eso te hace parte de algo que sigue creciendo. Queremos saber qué estás haciendo, qué has logrado y cómo te gustaría seguir conectado con ELECTI y con Unión Estudiantil. Toma unos cinco minutos.</p>
-        <ul class="pos-datos">
-          <li><b>5 minutos</b><span>Lo que toma llenarlo</span></li>
-          <li><b>Privado</b><span>Solo lo lee coordinación</span></li>
-          <li><b>Tú decides</b><span>Qué se puede publicar</span></li>
-        </ul>
-      </div>
+<style>
+@font-face{font-family:Pin;src:url(/assets/inauguracion/pinyon.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cor;font-weight:500;src:url(/assets/inauguracion/cor-500.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cor;font-weight:600;src:url(/assets/inauguracion/cor-600.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cor;font-weight:500;font-style:italic;src:url(/assets/inauguracion/cor-500i.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cor;font-weight:600;font-style:italic;src:url(/assets/inauguracion/cor-600i.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cin;font-weight:500;src:url(/assets/inauguracion/cin-500.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Cin;font-weight:600;src:url(/assets/inauguracion/cin-600.woff2) format('woff2');font-display:swap}
+#nav,#mobMenu,footer,.progreso,.wa-fab{display:none!important}
+html,body{background:#06122F}
+#alu{--nv:#0E1C4E;--gd:#A47A35;--gl:#E3C27E;--cr:#F5EFE4;--tx:#4A4236;font-variant-numeric:lining-nums;color:var(--cr);
+  min-height:100svh;background:radial-gradient(ellipse 90% 60% at 50% 30%,#1B3B87 0%,#0F2763 45%,#06122F 100%) fixed;position:relative;overflow-x:hidden}
+#alu::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.2;mix-blend-mode:overlay;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/></filter><rect width='260' height='260' filter='url(%23n)'/></svg>")}
+#alu *{box-sizing:border-box}
+#alu img{height:auto}
+#alu .cin{font-family:Cin,serif;font-weight:600;text-transform:uppercase}
+#alu .pin{font-family:Pin,cursive;font-weight:400}
+/* ── Sobre ── */
+#alu .sobre-esc{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;text-align:center;transition:opacity .8s ease,transform .8s ease}
+#alu .sobre-pre{font-size:13px;letter-spacing:.32em;color:rgba(245,239,228,.7)}
+#alu .sobre-tit{font-size:clamp(50px,12vw,92px);line-height:1.1;color:var(--cr);margin:6px 0 calc(min(86vw,460px) / 1.45 * .6)}
+#alu .sobre{position:relative;width:min(86vw,460px);aspect-ratio:1.45;perspective:1400px}
+#alu .sobre-cuerpo{position:absolute;inset:0;border-radius:6px;background:linear-gradient(160deg,#1E3A80,#132A66 55%,#0D1F52);box-shadow:0 30px 70px rgba(0,0,0,.5),inset 0 0 0 1px rgba(227,194,126,.18);overflow:hidden}
+#alu .sobre-cuerpo::before{content:'';position:absolute;inset:0;background:linear-gradient(to top right,transparent 49.6%,rgba(0,0,0,.18) 50%,transparent 50.4%),linear-gradient(to top left,transparent 49.6%,rgba(0,0,0,.18) 50%,transparent 50.4%)}
+#alu .sobre-carta{position:absolute;left:6%;right:6%;top:8%;height:84%;background:var(--cr);border-radius:3px;transition:transform 1.1s cubic-bezier(.2,.8,.2,1) .55s;z-index:1;
+  display:flex;align-items:center;justify-content:center}
+#alu .sobre-carta span{font-family:Cin;font-weight:600;font-size:clamp(15px,4vw,20px);letter-spacing:.4em;color:var(--nv);margin-top:-30%}
+#alu .sobre-frente{position:absolute;inset:0;z-index:2;border-radius:6px;overflow:hidden;pointer-events:none}
+#alu .sobre-frente::before{content:'';position:absolute;inset:0;background:linear-gradient(170deg,#1C397C,#10265E);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%)}
+#alu .sobre-frente::after{content:'';position:absolute;inset:0;background:linear-gradient(to top right,transparent 49.7%,rgba(0,0,0,.22) 50%,transparent 50.4%) left bottom/50% 100% no-repeat,linear-gradient(to top left,transparent 49.7%,rgba(0,0,0,.22) 50%,transparent 50.4%) right bottom/50% 100% no-repeat}
+#alu .sobre-solapa{position:absolute;left:0;right:0;top:0;height:58%;z-index:3;transform-origin:top;transition:transform .7s cubic-bezier(.4,0,.2,1),z-index 0s .35s;
+  background:linear-gradient(180deg,#2A4C9E,#1A3679);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 6px 8px rgba(0,0,0,.38))}
+#alu .sello{position:absolute;left:50%;top:58%;width:30%;transform:translate(-50%,-50%);z-index:4;border:0;padding:0;background:none;cursor:pointer;transition:transform .35s ease,opacity .4s ease;border-radius:50%}
+#alu .sello img{width:100%;display:block;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+#alu .sello:hover{transform:translate(-50%,-50%) scale(1.05)}
+#alu .sello:focus-visible{outline:2px solid var(--gl);outline-offset:6px}
+#alu .sobre-pista{margin-top:30px;font-size:13px;letter-spacing:.3em;color:var(--gl);animation:inv-lat 2.2s ease-in-out infinite}
+@keyframes inv-lat{0%,100%{opacity:.45}50%{opacity:1}}
+#alu .sobre-saltar{margin-top:16px;font-family:Cor;font-style:italic;font-size:17px;color:rgba(245,239,228,.6);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#alu.abierto .sello{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+#alu.abierto .sobre-solapa{transform:rotateX(180deg);z-index:0}
+#alu.abierto .sobre-carta{transform:translateY(-58%)}
+#alu.listo .sobre-esc{display:none}
 
-      <form class="pos-form ac-form" id="form-alumni" novalidate>
-        <div class="ac-paso"><span>1</span>Tus datos</div>
-        <label class="pf"><span>Nombre completo</span>
-          <input name="nombre" autocomplete="name" required minlength="3" maxlength="80" placeholder="Ej.: Sofía Andrade"></label>
-        <label class="pf"><span>WhatsApp</span>
-          <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required placeholder="09XXXXXXXX"></label>
-        <label class="pf"><span>Correo <small>(opcional)</small></span>
-          <input name="correo" type="email" autocomplete="email" maxlength="100" placeholder="tu@correo.com"></label>
-        <div class="ac-dos">
-          <label class="pf"><span>¿En qué generación estuviste?</span>
-            <select name="generacion" required>
-              <option value="" disabled selected>Elige</option>
-              <option>1.ª generación</option><option>2.ª generación</option><option>3.ª generación</option><option>4.ª generación</option><option>5.ª generación</option><option>No estoy seguro</option>
-            </select></label>
-          <label class="pf"><span>¿Dónde vives hoy?</span>
-            <input name="ciudad" required minlength="2" maxlength="60" autocomplete="address-level2" placeholder="Ej.: Quito"></label>
-        </div>
 
-        <div class="ac-paso"><span>2</span>Qué haces hoy</div>
-        <label class="pf"><span>¿A qué te dedicas principalmente?</span>
-          <select name="ocupacion" required>
-            <option value="" disabled selected>Elige una opción</option>
-            <option>Estudio en la universidad</option><option>Estudio y trabajo</option><option>Trabajo</option><option>Tengo un emprendimiento</option><option>Todavía estoy en el colegio</option><option>Otro</option>
-          </select></label>
-        <div class="ac-dos">
-          <label class="pf"><span>Universidad <small>(si aplica)</small></span>
-            <input name="universidad" maxlength="80" placeholder="Ej.: USFQ"></label>
-          <label class="pf"><span>Carrera <small>(si aplica)</small></span>
-            <input name="carrera" maxlength="80" placeholder="Ej.: Derecho"></label>
-        </div>
-        <label class="pf"><span>Trabajo o emprendimiento <small>(si aplica)</small></span>
-          <input name="trabajo" maxlength="120" placeholder="Dónde y qué haces, o cómo se llama tu emprendimiento"></label>
+#alu.abierto .sobre-carta{transform:translateY(-58%)}
+#alu.listo .sobre-esc{display:none}
+/* ── Escenas ── */
+#alu .viaje{display:none;min-height:100svh;padding:22px 16px 40px;max-width:620px;margin:0 auto;flex-direction:column}
+#alu.listo .viaje{display:flex}
+#alu .barra{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 4px 18px;min-height:52px}
+#alu .barra-cap{font-family:Cin;font-weight:500;font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:rgba(245,239,228,.7)}
+#alu .barra-cap b{display:block;font-family:Cor;font-style:italic;font-weight:600;font-size:19px;letter-spacing:0;text-transform:none;color:var(--gl);margin-top:2px}
+#alu .puntos{display:flex;gap:6px}
+#alu .puntos i{width:22px;height:3px;border-radius:2px;background:rgba(245,239,228,.18);transition:background .5s}
+#alu .puntos i.on{background:var(--gl)}
+#alu .esc{display:none;flex:1;flex-direction:column;justify-content:center}
+#alu .esc.on{display:flex;animation:alu-in .7s cubic-bezier(.2,.8,.2,1) both}
+#alu .esc.atras{animation-name:alu-in-atras}
+@keyframes alu-in{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes alu-in-atras{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
+#alu .papel{position:relative;background:var(--cr);color:var(--nv);box-shadow:0 30px 70px rgba(0,0,0,.45),0 6px 16px rgba(0,0,0,.25);padding:clamp(40px,8vw,58px) clamp(24px,6vw,52px) clamp(30px,6vw,44px);text-align:center}
+#alu .papel::before{content:'';position:absolute;inset:12px;border:1.5px solid rgba(164,122,53,.55);pointer-events:none}
+#alu .papel::after{content:'';position:absolute;inset:18px;border:.8px solid rgba(164,122,53,.35);pointer-events:none}
+#alu .papel>*{position:relative;z-index:1}
+#alu .k{font-family:Cin;font-weight:500;text-transform:uppercase;font-size:clamp(11px,2.8vw,13px);letter-spacing:.26em;color:var(--gd);margin:0 0 10px}
+#alu .q{font-family:Cor;font-weight:600;font-size:clamp(28px,7vw,38px);line-height:1.12;margin:0 0 8px;color:var(--nv)}
+#alu .q i{font-family:Pin;font-style:normal;font-weight:400;font-size:1.15em;color:var(--gd)}
+#alu .ayuda{font-family:Cor;font-style:italic;font-size:19px;line-height:1.4;color:var(--tx);margin:0 auto 22px;max-width:440px}
+#alu .orn{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0}
+#alu .orn i{display:block;height:1px;width:70px;background:linear-gradient(90deg,rgba(164,122,53,0),var(--gd))}
+#alu .orn i:last-child{transform:scaleX(-1)}
+#alu .orn b{width:7px;height:7px;background:var(--gd);transform:rotate(45deg)}
+/* Carta */
+#alu .carta{text-align:left;padding-top:clamp(70px,14vw,90px)}
+#alu .carta .sello-top{position:absolute;left:50%;top:0;width:clamp(100px,24vw,130px);transform:translate(-50%,-50%);z-index:3;filter:drop-shadow(0 10px 16px rgba(0,0,0,.4))}
+#alu .carta h1{font-family:Pin;font-weight:400;font-size:clamp(44px,11vw,62px);line-height:1.1;margin:0 0 14px;text-align:center;color:var(--nv)}
+#alu .carta p{font-family:Cor;font-weight:500;font-size:clamp(19px,4.6vw,21.5px);line-height:1.55;color:var(--tx);margin:0 0 14px}
+#alu .carta .firma-m{font-family:Pin;font-size:40px;color:var(--nv);margin:10px 0 0;text-align:right}
+#alu .carta .firma-c{font-family:Cin;font-weight:500;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gd);text-align:right;margin:0}
+/* Campos */
+#alu .in{width:100%;font-family:Cor,Georgia,serif;font-weight:600;font-size:23px;color:var(--nv);background:transparent;border:0;border-bottom:1.5px solid rgba(164,122,53,.5);border-radius:0;padding:10px 2px;text-align:center;outline:none}
+#alu .in::placeholder{color:rgba(14,28,78,.3);font-weight:500;font-style:italic}
+#alu .in:focus{border-bottom-color:var(--nv)}
+#alu textarea.in{font-size:20px;line-height:1.45;text-align:left;resize:none;min-height:130px;border:1.5px solid rgba(164,122,53,.4);padding:14px 16px;background:rgba(255,255,255,.35)}
+#alu textarea.in:focus{border-color:var(--nv)}
+#alu .par{display:grid;gap:18px}
+#alu .lbl{display:block;font-family:Cin;font-weight:600;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gd);margin:0 0 2px;text-align:left}
+#alu .ops{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#alu .op{position:relative;cursor:pointer}
+#alu .op input{position:absolute;opacity:0;pointer-events:none}
+#alu .op span{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 18px;border:1.5px solid rgba(164,122,53,.5);font-family:Cor;font-weight:600;font-size:19px;color:var(--nv);transition:all .2s;background:rgba(255,255,255,.3)}
+#alu .op input:checked+span{background:var(--nv);border-color:var(--nv);color:var(--gl)}
+#alu .op input:focus-visible+span{outline:2px solid var(--gd);outline-offset:3px}
+#alu .gens{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#alu .gens .op span{width:100%;flex-direction:column;padding:14px 4px;min-height:86px}
+#alu .gens .op b{font-family:Cor;font-weight:600;font-size:34px;line-height:1}
+#alu .gens .op small{font-family:Cin;font-weight:500;font-size:8.5px;letter-spacing:.16em;margin-top:4px}
+#alu .lista-ops{display:grid;gap:10px;text-align:left}
+#alu .lista-ops .op span{justify-content:flex-start;width:100%;font-size:18.5px;text-align:left}
+#alu .chk{display:flex;gap:12px;align-items:flex-start;text-align:left;font-family:Cor;font-size:17.5px;line-height:1.4;color:var(--tx);margin-top:16px;cursor:pointer}
+#alu .chk input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:#0E1C4E}
+#alu .chk a{color:var(--nv)}
+#alu .err{font-family:Cor;font-weight:600;font-size:18px;color:#A3262A;min-height:24px;margin:14px 0 0}
+/* Botones */
+#alu .acc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+#alu .sig{flex:1;border:0;cursor:pointer;background:var(--nv);color:var(--gl);font-family:Cin;font-weight:600;font-size:13.5px;letter-spacing:.26em;text-transform:uppercase;padding:19px 18px;transition:background .2s,transform .15s}
+#alu .sig:hover{background:#16296b}
+#alu .sig:active{transform:scale(.98)}
+#alu .sig:disabled{opacity:.6;cursor:wait}
+#alu .ant{border:0;background:none;cursor:pointer;font-family:Cor;font-style:italic;font-size:18px;color:rgba(245,239,228,.75);padding:16px 8px}
+#alu .omit{display:block;margin:12px auto 0;border:0;background:none;cursor:pointer;font-family:Cor;font-style:italic;font-size:17px;color:#8A7F6C;text-decoration:underline;text-underline-offset:3px}
+/* Fotos del recuerdo */
+#alu .polas{position:relative;height:150px;margin:-6px auto 22px;max-width:380px}
+#alu .pola{position:absolute;top:0;width:40%;background:#fff;padding:6px 6px 22px;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+#alu .pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;filter:sepia(.25) saturate(.9)}
+#alu .pola:nth-child(1){left:2%;transform:rotate(-8deg)}
+#alu .pola:nth-child(2){left:30%;top:8px;transform:rotate(3deg);z-index:1}
+#alu .pola:nth-child(3){right:2%;transform:rotate(9deg)}
+/* Final */
+#alu .fin{text-align:center}
+#alu .fin h2{font-family:Pin;font-weight:400;font-size:clamp(50px,13vw,72px);line-height:1.1;margin:0;color:var(--gl)}
+#alu .fin>p{font-family:Cor;font-size:21px;line-height:1.5;color:rgba(245,239,228,.85);margin:6px auto 22px;max-width:460px}
+#alu .cred{display:block;width:100%;max-width:420px;margin:0 auto;box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/5;background:#0E1C4E}
+#alu .fin-acc{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:20px auto 0}
+#alu .fin-acc a,#alu .fin-acc button{display:block;text-decoration:none;font-family:Cin;font-weight:600;font-size:13px;letter-spacing:.24em;text-transform:uppercase;padding:18px;cursor:pointer;border:0}
+#alu .b1{background:linear-gradient(135deg,#F3D99B,#C9993F);color:var(--nv)}
+#alu .b2{border:1.5px solid var(--gl)!important;color:var(--gl);background:none}
+#alu .sin-c{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 24px}
+#alu .sin-c p{font-family:Cor;font-size:22px;line-height:1.5;max-width:420px;color:rgba(245,239,228,.85)}
+@media (prefers-reduced-motion:reduce){#alu .esc.on,#alu .sobre-pista{animation:none}}
+</style>
 
-        <div class="ac-paso"><span>3</span>Tus logros</div>
-        <label class="pf"><span>¿De qué estás orgulloso desde que saliste de ELECTI?</span>
-          <textarea name="logros" maxlength="600" rows="3" placeholder="Becas, cargos, premios, proyectos propios, lo que sea importante para ti"></textarea></label>
-        <label class="pf"><span>LinkedIn o Instagram <small>(opcional)</small></span>
-          <input name="redes" maxlength="120" placeholder="Enlace o usuario"></label>
-
-        <div class="ac-paso"><span>4</span>Tu paso por ELECTI</div>
-        <label class="pf"><span>¿En qué proyecto trabajaste?</span>
-          <input name="proyecto" maxlength="120" placeholder="Ej.: UCulture"></label>
-        <label class="pf"><span>¿Qué fue lo que más te sirvió de ELECTI?</span>
-          <textarea name="sirvio" maxlength="600" rows="3"></textarea></label>
-        <label class="pf"><span>Si se lo contaras a alguien que está pensando entrar, ¿qué le dirías? <small>(opcional)</small></span>
-          <textarea name="testimonio" maxlength="600" rows="3"></textarea></label>
-        <label class="ac-check"><input type="checkbox" name="publicar"><span>ELECTI puede publicar mi testimonio y mis logros con mi nombre y foto en su web y redes.</span></label>
-
-        <div class="ac-paso"><span>5</span>Volver a ELECTI y a Unión</div>
-        <fieldset class="pf"><legend>¿Te gustaría…? <small>(marca todo lo que quieras)</small></legend>
-          <div class="ac-ops">
-            <label><input type="checkbox" name="interes" value="Mentor"><span>Ser mentor de la nueva generación</span></label>
-            <label><input type="checkbox" name="interes" value="Jurado"><span>Ser jurado en la defensa final</span></label>
-            <label><input type="checkbox" name="interes" value="Charlista"><span>Dar una charla o taller</span></label>
-            <label><input type="checkbox" name="interes" value="Equipo Unión"><span>Sumarme al equipo de Unión Estudiantil</span></label>
-            <label><input type="checkbox" name="interes" value="Referir"><span>Recomendar chicos para ELECTI</span></label>
-          </div></fieldset>
-        <div class="ac-dos">
-          <label class="pf"><span>¿En qué área podrías aportar?</span>
-            <input name="area" maxlength="120" placeholder="Ej.: diseño, finanzas, oratoria, eventos"></label>
-          <label class="pf"><span>¿Cuánto tiempo podrías dar?</span>
-            <select name="tiempo">
-              <option value="">Prefiero no decir</option>
-              <option>Solo eventos puntuales</option><option>1–2 horas al mes</option><option>1–2 horas por semana</option><option>Más de 2 horas por semana</option>
-            </select></label>
-        </div>
-
-        <label class="ac-check"><input type="checkbox" name="consentimiento" required><span>Acepto que ELECTI y Unión Estudiantil guarden estos datos para contactarme sobre la comunidad de alumni (<a href="/privacidad.html">política de privacidad</a>).</span></label>
-        <input class="pf-hp" name="hp_web" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="pf-err" id="ac-err" role="alert"></p>
-        <button class="btn btn-primary btn-lg pf-btn" type="submit" id="ac-btn">Enviar mis respuestas</button>
-      </form>
-
-      <div class="ac-listo" id="ac-listo" hidden>
-        <div class="ac-listo-ico" aria-hidden="true">✓</div>
-        <h2>¡Gracias!</h2>
-        <p>Recibimos tus respuestas. Seguir contando contigo es lo que hace que ELECTI crezca generación tras generación.</p>
-        <a class="btn btn-primary" href="/generacion/">Mira cómo va la 6.ª generación</a>
-      </div>
+<div id="alu">
+  <section class="sobre-esc" id="sobre-esc">
+    <p class="sobre-pre cin">ELECTI · Comunidad alumni</p>
+    <p class="sobre-tit pin">Tienes una carta</p>
+    <div class="sobre">
+      <div class="sobre-cuerpo"></div>
+      <div class="sobre-carta"><span>ELECTI</span></div>
+      <div class="sobre-frente"></div>
+      <div class="sobre-solapa"></div>
+      <button class="sello" id="abrir" type="button" aria-label="Abrir la carta"><img src="/assets/inauguracion/sello.png" alt="" width="360" height="360" data-sin-webp></button>
     </div>
+    <p class="sobre-pista cin">Toca el sello para abrir</p>
   </section>
+
+  <div class="viaje" id="viaje">
+    <div class="barra" aria-live="polite"><div class="barra-cap" id="cap"></div><div class="puntos" id="puntos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+
+    <!-- 0 · Carta -->
+    <section class="esc" data-cap="0">
+      <article class="papel carta">
+        <img class="sello-top" src="/assets/inauguracion/sello.png" alt="Sello de ELECTI" width="360" height="360" data-sin-webp>
+        <h1>Querido alumni,</h1>
+        <p>Un día llegaste a ELECTI con una idea vaga de lo que podías lograr. Hubo sábados largos, ideas que no funcionaron, un proyecto que parecía imposible y un equipo que terminó siendo familia.</p>
+        <p>Hoy ya somos seis generaciones. Y antes de que la sexta escriba su historia, queremos volver a escuchar la tuya: qué recuerdas, quién eres hoy y cómo te gustaría seguir siendo parte.</p>
+        <p>Son unos minutos. Al final te espera algo.</p>
+        <p class="firma-m">Mate</p>
+        <p class="firma-c">Director de ELECTI</p>
+      </article>
+      <div class="acc"><span></span><button class="sig" type="button" data-sig>Empezar</button></div>
+    </section>
+
+    <!-- 1 · Quién eras -->
+    <section class="esc" data-cap="1">
+      <div class="papel">
+        <p class="k">Capítulo I · Quién eras</p>
+        <h2 class="q">Primero, <i>¿cómo te llamas?</i></h2>
+        <p class="ayuda">Tu nombre completo, como lo recordaríamos en la lista.</p>
+        <input class="in" id="f-nombre" autocomplete="name" maxlength="80" placeholder="Tu nombre">
+        <div class="orn"><i></i><b></b><i></i></div>
+        <h2 class="q" style="font-size:clamp(24px,6vw,30px)">¿De qué generación eres?</h2>
+        <div class="gens" role="radiogroup" aria-label="Generación">
+          <label class="op"><input type="radio" name="gen" value="1.ª generación"><span><b>1</b><small>GEN</small></span></label>
+          <label class="op"><input type="radio" name="gen" value="2.ª generación"><span><b>2</b><small>GEN</small></span></label>
+          <label class="op"><input type="radio" name="gen" value="3.ª generación"><span><b>3</b><small>GEN</small></span></label>
+          <label class="op"><input type="radio" name="gen" value="4.ª generación"><span><b>4</b><small>GEN</small></span></label>
+          <label class="op"><input type="radio" name="gen" value="5.ª generación"><span><b>5</b><small>GEN</small></span></label>
+        </div>
+        <label class="chk" style="justify-content:center"><input type="radio" name="gen" value="No estoy seguro"> No estoy seguro</label>
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 2 · Lo que construiste -->
+    <section class="esc" data-cap="2">
+      <div class="papel">
+        <div class="polas" aria-hidden="true">
+          <div class="pola"><img src="/assets/fotos/generacion-escalera-sm.jpg" alt="" loading="lazy"></div>
+          <div class="pola"><img src="/assets/fotos/equipo-mesa-sm.jpg" alt="" loading="lazy"></div>
+          <div class="pola"><img src="/assets/fotos/graduacion-birretes-2-sm.jpg" alt="" loading="lazy"></div>
+        </div>
+        <p class="k">Capítulo II · Lo que construiste</p>
+        <h2 class="q">¿Qué recuerdo <i>guardas</i> de ELECTI?</h2>
+        <p class="ayuda">Esa sesión, esa noche antes del evento, esa persona. El que primero se te venga a la mente.</p>
+        <textarea class="in" id="f-recuerdo" maxlength="600" placeholder="Me acuerdo de…"></textarea>
+        <span class="lbl" style="margin-top:20px">¿En qué proyecto trabajaste?</span>
+        <input class="in" id="f-proyecto" maxlength="120" placeholder="Ej.: UCulture">
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 3 · Lo que te dejó -->
+    <section class="esc" data-cap="2">
+      <div class="papel">
+        <p class="k">Capítulo II · Lo que construiste</p>
+        <h2 class="q">¿Qué te llevaste <i>de ahí</i> que todavía usas?</h2>
+        <p class="ayuda">Una habilidad, una forma de pensar, una amistad, un «sí puedo».</p>
+        <textarea class="in" id="f-sirvio" maxlength="600" placeholder="Lo que más me sirvió fue…"></textarea>
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 4 · Quién eres hoy -->
+    <section class="esc" data-cap="3">
+      <div class="papel">
+        <p class="k">Capítulo III · Quién eres hoy</p>
+        <h2 class="q">¿Y ahora, <i>en qué andas?</i></h2>
+        <div class="ops" role="radiogroup" aria-label="A qué te dedicas" style="margin:18px 0 22px">
+          <label class="op"><input type="radio" name="ocup" value="Estudio en la universidad"><span>Estudio en la universidad</span></label>
+          <label class="op"><input type="radio" name="ocup" value="Estudio y trabajo"><span>Estudio y trabajo</span></label>
+          <label class="op"><input type="radio" name="ocup" value="Trabajo"><span>Trabajo</span></label>
+          <label class="op"><input type="radio" name="ocup" value="Tengo un emprendimiento"><span>Emprendo</span></label>
+          <label class="op"><input type="radio" name="ocup" value="Todavía estoy en el colegio"><span>Sigo en el colegio</span></label>
+          <label class="op"><input type="radio" name="ocup" value="Otro"><span>Otra cosa</span></label>
+        </div>
+        <div class="par">
+          <label><span class="lbl">Universidad</span><input class="in" id="f-universidad" maxlength="80" placeholder="Si aplica"></label>
+          <label><span class="lbl">Carrera</span><input class="in" id="f-carrera" maxlength="80" placeholder="Si aplica"></label>
+          <label><span class="lbl">Trabajo o emprendimiento</span><input class="in" id="f-trabajo" maxlength="120" placeholder="Dónde, o cómo se llama"></label>
+          <label><span class="lbl">Ciudad donde vives</span><input class="in" id="f-ciudad" maxlength="60" autocomplete="address-level2" placeholder="Ej.: Quito"></label>
+        </div>
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 5 · Lo que lograste -->
+    <section class="esc" data-cap="4">
+      <div class="papel">
+        <p class="k">Capítulo IV · Lo que lograste</p>
+        <h2 class="q">Cuéntanos de qué <i>estás orgulloso</i></h2>
+        <p class="ayuda">Becas, cargos, premios, proyectos propios. Sin modestia: aquí se celebra.</p>
+        <textarea class="in" id="f-logros" maxlength="600" placeholder="Desde que salí de ELECTI…"></textarea>
+        <span class="lbl" style="margin-top:20px">LinkedIn o Instagram (opcional)</span>
+        <input class="in" id="f-redes" maxlength="120" placeholder="Enlace o usuario">
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 6 · Volver a casa -->
+    <section class="esc" data-cap="5">
+      <div class="papel">
+        <p class="k">Capítulo V · Volver a casa</p>
+        <h2 class="q">¿Te gustaría <i>volver</i>?</h2>
+        <p class="ayuda">ELECTI y Unión Estudiantil crecen gracias a quienes ya pasaron por aquí. Marca lo que te haga ilusión.</p>
+        <div class="lista-ops">
+          <label class="op"><input type="checkbox" name="interes" value="Mentor"><span>Acompañar como mentor a la nueva generación</span></label>
+          <label class="op"><input type="checkbox" name="interes" value="Jurado"><span>Ser jurado en la defensa final</span></label>
+          <label class="op"><input type="checkbox" name="interes" value="Charlista"><span>Dar una charla o un taller</span></label>
+          <label class="op"><input type="checkbox" name="interes" value="Equipo Unión"><span>Sumarme al equipo de Unión Estudiantil</span></label>
+          <label class="op"><input type="checkbox" name="interes" value="Referir"><span>Recomendar chicos para ELECTI</span></label>
+        </div>
+        <div class="par" style="margin-top:18px">
+          <label><span class="lbl">¿En qué podrías aportar?</span><input class="in" id="f-area" maxlength="120" placeholder="Diseño, finanzas, oratoria, eventos…"></label>
+        </div>
+        <span class="lbl" style="margin-top:18px;text-align:center">¿Cuánto tiempo podrías dar?</span>
+        <div class="ops" style="margin-top:8px">
+          <label class="op"><input type="radio" name="tiempo" value="Solo eventos puntuales"><span>Eventos puntuales</span></label>
+          <label class="op"><input type="radio" name="tiempo" value="1–2 horas al mes"><span>1–2 h al mes</span></label>
+          <label class="op"><input type="radio" name="tiempo" value="1–2 horas por semana"><span>1–2 h por semana</span></label>
+          <label class="op"><input type="radio" name="tiempo" value="Más de 2 horas por semana"><span>Más</span></label>
+        </div>
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig>Seguir</button></div>
+    </section>
+
+    <!-- 7 · Un consejo y contacto -->
+    <section class="esc" data-cap="5">
+      <div class="papel">
+        <p class="k">Capítulo V · Volver a casa</p>
+        <h2 class="q">Una última cosa: <i>un consejo</i></h2>
+        <p class="ayuda">Si pudieras decirle algo a alguien que está por entrar a ELECTI, ¿qué le dirías?</p>
+        <textarea class="in" id="f-testimonio" maxlength="600" placeholder="Le diría que…"></textarea>
+        <label class="chk"><input type="checkbox" id="f-publicar"> ELECTI puede compartir mi consejo y mis logros con mi nombre y foto en su web y redes.</label>
+        <div class="orn"><i></i><b></b><i></i></div>
+        <p class="ayuda" style="margin-bottom:8px">¿Dónde te escribimos?</p>
+        <div class="par">
+          <label><span class="lbl">WhatsApp</span><input class="in" id="f-whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX"></label>
+          <label><span class="lbl">Correo (opcional)</span><input class="in" id="f-correo" type="email" autocomplete="email" maxlength="100" placeholder="tu@correo.com"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="f-consent"> Acepto que ELECTI y Unión Estudiantil guarden mis respuestas para seguir en contacto (<a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>).</label>
+        <input id="f-hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <p class="err" data-err></p>
+      </div>
+      <div class="acc"><button class="ant" type="button" data-ant>← Volver</button><button class="sig" type="button" data-sig data-enviar>Sellar mi carta</button></div>
+    </section>
+
+    <!-- 8 · Final -->
+    <section class="esc fin" data-cap="6">
+      <h2>Gracias</h2>
+      <p id="fin-txt">Una vez ELECTI, siempre ELECTI. Esta es tu credencial de alumni.</p>
+      <canvas class="cred" id="cred" width="1080" height="1350" role="img" aria-label="Tu credencial de alumni de ELECTI"></canvas>
+      <div class="fin-acc">
+        <button class="b1" type="button" id="descargar">Descargar mi credencial</button>
+        <a class="b2" href="/generacion/">Conoce a la 6.ª generación</a>
+      </div>
+    </section>
+  </div>
 </div>
+
 <script>
 (function(){
   'use strict';
-  var f=document.getElementById('form-alumni'), err=document.getElementById('ac-err'), btn=document.getElementById('ac-btn');
+  var alu=document.getElementById('alu');
   var codigo=(new URLSearchParams(location.search).get('c')||'').trim();
-  var URL='https://firestore.googleapis.com/v1/projects/portal-electi/databases/(default)/documents/alumni?key=AIzaSyCeov2IPL6N_iT8qI3Eo_y2h1DKjWlATSg';
   if(!/^[A-Za-z0-9]{8,40}$/.test(codigo)){
-    f.innerHTML='<p class="ac-sin">Este formulario se abre solo con el enlace que te envió coordinación. Si no lo tienes, escríbenos por WhatsApp al 096 289 3857.</p>';
+    alu.innerHTML='<div class="sin-c"><p class="sobre-tit pin" style="margin:0 0 10px;font-size:58px">Esta carta es personal</p><p>Se abre solo con el enlace que te envió ELECTI. Si no lo tienes, escríbenos por WhatsApp al 096 289 3857 y te lo mandamos.</p></div>';
     return;
   }
-  function tel(v){
-    v=(v||'').replace(/[^\d+]/g,'');
-    if(/^09\d{8}$/.test(v)) return '+593'+v.slice(1);
-    if(/^5939\d{8}$/.test(v)) return '+'+v;
-    return /^\+\d{9,15}$/.test(v) ? v : '';
+  var URL='https://firestore.googleapis.com/v1/projects/portal-electi/databases/(default)/documents/alumni?key=AIzaSyCeov2IPL6N_iT8qI3Eo_y2h1DKjWlATSg';
+  var CAPS=['Una carta para ti','Quién eras','Lo que construiste','Quién eres hoy','Lo que lograste','Volver a casa','Gracias'];
+  var ROM=['','I','II','III','IV','V',''];
+  var escs=[].slice.call(document.querySelectorAll('#alu .esc')), i=0, enviado=false, datos=null;
+  var $=function(id){return document.getElementById(id);};
+  var sinAnim=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Sobre
+  function abrir(){
+    if(alu.classList.contains('listo')) return;
+    if(sinAnim){ alu.classList.add('listo'); ir(0); return; }
+    alu.classList.add('abierto');
+    setTimeout(function(){ alu.classList.add('listo'); ir(0); window.scrollTo(0,0); },1750);
   }
-  function txt(n,max){ return (f.elements[n].value||'').trim().replace(/[<>`]/g,'').slice(0,max); }
-  f.addEventListener('submit', async function(e){
-    e.preventDefault(); err.textContent='';
-    if(f.elements.hp_web.value) return;
-    var d={
-      nombre:txt('nombre',80), whatsapp:tel(f.elements.whatsapp.value), correo:txt('correo',100),
-      generacion:f.elements.generacion.value, ciudad:txt('ciudad',60), ocupacion:f.elements.ocupacion.value,
-      universidad:txt('universidad',80), carrera:txt('carrera',80), trabajo:txt('trabajo',120),
-      logros:txt('logros',600), redes:txt('redes',120), proyecto:txt('proyecto',120), sirvio:txt('sirvio',600),
-      testimonio:txt('testimonio',600), area:txt('area',120), tiempo:f.elements.tiempo.value
+  $('abrir').addEventListener('click',abrir);
+
+  function ir(n,atras){
+    escs.forEach(function(e){ e.classList.remove('on','atras'); });
+    i=Math.max(0,Math.min(escs.length-1,n));
+    var e=escs[i]; e.classList.add('on'); if(atras) e.classList.add('atras');
+    var c=+e.dataset.cap;
+    $('cap').innerHTML=(ROM[c]?'Capítulo '+ROM[c]:'ELECTI · Alumni')+'<b>'+CAPS[c]+'</b>';
+    [].slice.call($('puntos').children).forEach(function(p,k){ p.classList.toggle('on',k<c); });
+    $('puntos').style.visibility=(c===0||c===6)?'hidden':'visible';
+    window.scrollTo({top:0,behavior:sinAnim?'auto':'smooth'});
+    var foco=e.querySelector('.in'); if(foco && matchMedia('(min-width:700px)').matches) setTimeout(function(){foco.focus({preventScroll:true});},500);
+  }
+  function val(id,max){ return ($(id).value||'').trim().replace(/[<>`]/g,'').replace(/\s+/g,' ').slice(0,max); }
+  function texto(id,max){ return ($(id).value||'').trim().replace(/[<>`]/g,'').slice(0,max); }
+  function radio(n){ var r=document.querySelector('input[name="'+n+'"]:checked'); return r?r.value:''; }
+  function tel(v){ v=(v||'').replace(/[^\d+]/g,''); if(/^09\d{8}$/.test(v)) return '+593'+v.slice(1); if(/^5939\d{8}$/.test(v)) return '+'+v; return /^\+\d{9,15}$/.test(v)?v:''; }
+  function error(msg){ var e=escs[i].querySelector('[data-err]'); if(e) e.textContent=msg||''; return !msg; }
+  // Cada escena revisa solo lo suyo
+  var validar=[
+    function(){ return true; },
+    function(){ if(val('f-nombre',80).length<3) return error('Escribe tu nombre completo.'); if(!radio('gen')) return error('Elige tu generación.'); return error(''); },
+    function(){ return error(''); },
+    function(){ return error(''); },
+    function(){ if(!radio('ocup')) return error('Elige a qué te dedicas.'); if(val('f-ciudad',60).length<2) return error('Cuéntanos en qué ciudad vives.'); return error(''); },
+    function(){ return error(''); },
+    function(){ return error(''); },
+    function(){
+      if(!tel($('f-whatsapp').value)) return error('Revisa tu WhatsApp (ej.: 0991234567).');
+      var c=val('f-correo',100); if(c && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return error('Revisa tu correo.');
+      if(!$('f-consent').checked) return error('Para sellar tu carta, acepta guardar tus respuestas.');
+      return error('');
+    }
+  ];
+  document.querySelectorAll('#alu [data-sig]').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(!validar[i]()) return;
+      if(b.hasAttribute('data-enviar')) enviar(b); else ir(i+1);
+    });
+  });
+  document.querySelectorAll('#alu [data-ant]').forEach(function(b){ b.addEventListener('click',function(){ ir(i-1,true); }); });
+
+  async function enviar(btn){
+    if(enviado){ ir(i+1); return; }
+    if($('f-hp').value) return;
+    datos={
+      nombre:val('f-nombre',80), whatsapp:tel($('f-whatsapp').value), correo:val('f-correo',100), generacion:radio('gen'),
+      ciudad:val('f-ciudad',60), ocupacion:radio('ocup'), universidad:val('f-universidad',80), carrera:val('f-carrera',80),
+      trabajo:val('f-trabajo',120), logros:texto('f-logros',600), redes:val('f-redes',120), proyecto:val('f-proyecto',120),
+      recuerdo:texto('f-recuerdo',600), sirvio:texto('f-sirvio',600), testimonio:texto('f-testimonio',600), area:val('f-area',120), tiempo:radio('tiempo')
     };
-    if(d.nombre.length<3){ err.textContent='Escribe tu nombre completo.'; f.elements.nombre.focus(); return; }
-    if(!d.whatsapp){ err.textContent='Revisa tu número de WhatsApp (ej.: 0991234567).'; f.elements.whatsapp.focus(); return; }
-    if(d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)){ err.textContent='Revisa tu correo.'; f.elements.correo.focus(); return; }
-    if(!d.generacion){ err.textContent='Elige tu generación.'; f.elements.generacion.focus(); return; }
-    if(d.ciudad.length<2){ err.textContent='Escribe la ciudad donde vives.'; f.elements.ciudad.focus(); return; }
-    if(!d.ocupacion){ err.textContent='Cuéntanos a qué te dedicas.'; f.elements.ocupacion.focus(); return; }
-    if(!f.elements.consentimiento.checked){ err.textContent='Para enviar, acepta el uso de tus datos.'; return; }
     var fields={};
-    Object.keys(d).forEach(function(k){ fields[k]={stringValue:d[k]}; });
-    var intereses=Array.from(f.querySelectorAll('input[name="interes"]:checked')).map(function(i){return {stringValue:i.value};});
-    fields.intereses={arrayValue:intereses.length?{values:intereses}:{}};
-    fields.publicar={booleanValue:!!f.elements.publicar.checked};
+    Object.keys(datos).forEach(function(k){ fields[k]={stringValue:datos[k]}; });
+    var it=[].slice.call(document.querySelectorAll('input[name="interes"]:checked')).map(function(x){return {stringValue:x.value};});
+    fields.intereses={arrayValue:it.length?{values:it}:{}};
+    fields.publicar={booleanValue:$('f-publicar').checked};
     fields.consentimiento={booleanValue:true};
     fields.codigo={stringValue:codigo};
     fields.fecha={stringValue:new Date().toISOString()};
-    var bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
-    var id='web_'+Array.from(bytes,function(b){return b.toString(16).padStart(2,'0');}).join('');
-    btn.disabled=true; btn.textContent='Enviando…';
+    var b=new Uint8Array(16); crypto.getRandomValues(b);
+    var id='web_'+[].map.call(b,function(x){return x.toString(16).padStart(2,'0');}).join('');
+    btn.disabled=true; btn.textContent='Sellando…';
     try{
       var r=await fetch(URL+'&documentId='+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fields})});
-      if(r.ok){ f.hidden=true; document.getElementById('ac-listo').hidden=false; window.scrollTo({top:0,behavior:'smooth'}); return; }
-      err.textContent = r.status===403 ? 'Este enlace ya no está activo. Pide uno nuevo a coordinación por WhatsApp al 096 289 3857.' : 'No se pudo enviar. Intenta otra vez en un momento.';
-    }catch(x){ err.textContent='Sin conexión. Revisa tu internet e intenta otra vez.'; }
-    btn.disabled=false; btn.textContent='Enviar mis respuestas';
+      if(r.ok){ enviado=true; ir(i+1); credencial(); return; }
+      error(r.status===403?'Este enlace ya no está activo. Escríbenos al 096 289 3857 y te mandamos uno nuevo.':'No se pudo enviar. Intenta otra vez en un momento.');
+    }catch(x){ error('Sin conexión. Revisa tu internet e intenta otra vez.'); }
+    btn.disabled=false; btn.textContent='Sellar mi carta';
+  }
+
+  // Credencial de alumni (imagen para guardar o compartir)
+  var sello=new Image(); sello.src='/assets/inauguracion/sello.png';
+  function lineas(ctx,t,max){ var w=t.split(' '),out=[],l=''; w.forEach(function(p){ var x=l?l+' '+p:p; if(ctx.measureText(x).width>max&&l){out.push(l);l=p;}else l=x; }); if(l) out.push(l); return out; }
+  async function credencial(){
+    try{ await document.fonts.ready; await Promise.all(['600 40px Cin','500 40px Cin','italic 600 40px Cor','600 40px Cor','italic 500 40px Cor','40px Pin'].map(function(f){return document.fonts.load(f);})); }catch(e){}
+    var c=$('cred'), x=c.getContext('2d'), W=1080, H=1350;
+    var g=x.createRadialGradient(W/2,H*.3,50,W/2,H*.4,H); g.addColorStop(0,'#1B3B87'); g.addColorStop(.5,'#0F2763'); g.addColorStop(1,'#06122F');
+    x.fillStyle=g; x.fillRect(0,0,W,H);
+    x.fillStyle='#F5EFE4'; x.fillRect(80,150,W-160,H-230);
+    x.strokeStyle='rgba(164,122,53,.6)'; x.lineWidth=3; x.strokeRect(106,176,W-212,H-282);
+    x.strokeStyle='rgba(164,122,53,.4)'; x.lineWidth=1.5; x.strokeRect(118,188,W-236,H-306);
+    var dib=function(){
+      if(sello.complete && sello.naturalWidth) x.drawImage(sello,W/2-110,40,220,220);
+      x.textAlign='center'; x.fillStyle='#A47A35'; x.font='600 26px Cin'; x.fillText('E  L  E  C  T  I',W/2,330);
+      x.fillStyle='#0E1C4E'; x.font='120px Pin'; x.fillText('Alumni',W/2,470);
+      x.font='italic 600 64px Cor'; var n=lineas(x,datos.nombre,W-300); n.slice(0,2).forEach(function(l,k){ x.fillText(l,W/2,580+k*70); });
+      var y=580+Math.min(2,n.length)*70+10;
+      x.fillStyle='#A47A35'; x.font='500 26px Cin'; x.fillText((datos.generacion==='No estoy seguro'?'Generación ELECTI':datos.generacion).toUpperCase(),W/2,y);
+      y+=50; x.strokeStyle='#A47A35'; x.lineWidth=1.5; x.beginPath(); x.moveTo(W/2-150,y); x.lineTo(W/2-20,y); x.moveTo(W/2+20,y); x.lineTo(W/2+150,y); x.stroke();
+      x.save(); x.translate(W/2,y); x.rotate(Math.PI/4); x.fillStyle='#A47A35'; x.fillRect(-6,-6,12,12); x.restore();
+      y+=70;
+      if(datos.proyecto){ x.fillStyle='#4A4236'; x.font='italic 500 34px Cor'; x.fillText('Proyecto',W/2,y); x.fillStyle='#0E1C4E'; x.font='600 44px Cor'; x.fillText(datos.proyecto.slice(0,40),W/2,y+52); y+=120; }
+      var frase=datos.recuerdo||datos.sirvio||'';
+      if(frase){ x.fillStyle='#4A4236'; x.font='italic 500 36px Cor'; var ls=lineas(x,'«'+frase+'»',W-320);
+        if(ls.length>4){ ls=ls.slice(0,4); ls[3]=ls[3].replace(/\s*\S*$/,'')+'…»'; }
+        ls.forEach(function(l,k){ x.fillText(l,W/2,y+k*48); }); }
+      x.fillStyle='#A47A35'; x.font='500 22px Cin'; x.fillText('ELEGIDOS PARA LIDERAR',W/2,H-130);
+      x.fillStyle='rgba(245,239,228,.7)'; x.font='500 22px Cin'; x.fillText('ELECTI · ESCUELA DE LIDERAZGO',W/2,H-34);
+    };
+    if(sello.complete) dib(); else { sello.onload=dib; sello.onerror=dib; }
+    var p=datos.nombre.split(' ')[0];
+    $('fin-txt').textContent='Gracias, '+p+'. Una vez ELECTI, siempre ELECTI. Esta es tu credencial de alumni: guárdala o compártela.';
+  }
+  $('descargar').addEventListener('click',function(){
+    var c=$('cred');
+    c.toBlob(function(b){
+      var f=new File([b],'ELECTI-alumni.png',{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f],title:'Alumni ELECTI'}).catch(function(){}); return; }
+      var a=document.createElement('a'); a.href=URL_obj(b); a.download='ELECTI-alumni.png'; document.body.appendChild(a); a.click(); a.remove();
+    },'image/png');
   });
+  function URL_obj(b){ return window.URL.createObjectURL(b); }
 })();
 </script>
