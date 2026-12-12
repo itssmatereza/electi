@@ -634,3 +634,135 @@ function toggleFaq(btn){
     hero.classList.toggle('hero-pausa', !e[0].isIntersecting);
   }, {threshold:0}).observe(hero);
 })();
+
+/* ══ La generación en curso, en vivo ══
+   Todo sale de la fecha: no se lee nada de ningún servidor. Para la próxima
+   generación solo cambian estas líneas (inicio, pausas y proyecto). */
+var GENERACION = {
+  numero: 6,
+  inicio: '2026-12-01',               // martes de la semana 1
+  pausas: [                           // semanas sin clases (empiezan en martes)
+    { desde: '2026-12-22', semanas: 2, nombre: 'Vacaciones de Navidad y Año Nuevo' },
+    { desde: '2027-02-09', semanas: 1, nombre: 'Feriado de Carnaval' },
+    { desde: '2027-03-23', semanas: 1, nombre: 'Semana Santa' }
+  ],
+  proyecto: ''                        // nombre del proyecto cuando lo elijan (semana 6)
+};
+var GEN_FASES = ['Explorar', 'Decidir', 'Planificar', 'Conseguir', 'Ejecutar', 'Cerrar y proyectar'];
+var GEN_ENTREGABLES = ['Contrato de aprendizaje firmado y diagnóstico inicial','Ficha de las tres problemáticas que más te molestan',
+  'Ruta de aprendizaje individual','Árbol de problemas y tres ideas de proyecto por equipo','Mapa de actores y evidencia de validación',
+  'Proyecto elegido y justificado','Objetivos y alcance definidos','Acta de constitución aprobada','Marco lógico completo','Cronograma del proyecto',
+  'Tabla de recursos con cotizaciones reales','Plan de acción y presupuesto aprobados','Identidad visual del proyecto',
+  'Propuesta de auspicio y mapeo de auspiciantes','Campaña lista para publicar','Auspicios cerrados, campaña lanzada y matriz de riesgos',
+  'Guion de evento y croquis','Equipo asignado y compras ejecutadas','Proyecto ejecutado','Acta de cierre operativo',
+  'Liquidación y reporte al auspiciante','Informe de impacto','Informe final entregado','Portafolio y defensa ante jurado'];
+
+function genFecha(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function genMas(d, dias) { var x = new Date(d); x.setDate(x.getDate() + dias); return x; }
+// El calendario: 24 semanas de clase (martes a lunes) y las pausas entre ellas.
+function genCalendario() {
+  var semanas = [], pausas = [], d = genFecha(GENERACION.inicio), guard = 0;
+  var porInicio = {};
+  GENERACION.pausas.forEach(function (p) { porInicio[p.desde] = p; });
+  while (semanas.length < 24 && guard++ < 80) {
+    var iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var p = porInicio[iso];
+    if (p) { pausas.push({ nombre: p.nombre, desde: new Date(d), hasta: genMas(d, 7 * p.semanas), antes: semanas.length }); d = genMas(d, 7 * p.semanas); continue; }
+    var n = semanas.length + 1;
+    semanas.push({ n: n, fase: Math.ceil(n / 4), desde: new Date(d), hasta: genMas(d, 7), entregable: GEN_ENTREGABLES[n - 1] });
+    d = genMas(d, 7);
+  }
+  return { semanas: semanas, pausas: pausas };
+}
+function genEstado(hoy) {
+  var c = genCalendario(), ahora = hoy || new Date(), i, s;
+  var r = { cal: c, estado: 'antes', semana: 0, hechas: 0, pct: 0, pausa: null };
+  if (ahora < c.semanas[0].desde) return r;
+  var ultima = c.semanas[c.semanas.length - 1];
+  if (ahora >= ultima.hasta) { r.estado = 'fin'; r.semana = 24; r.hechas = 24; r.pct = 100; return r; }
+  for (i = 0; i < c.semanas.length; i++) {
+    s = c.semanas[i];
+    if (ahora >= s.desde && ahora < s.hasta) {
+      r.estado = 'curso'; r.semana = s.n; r.hechas = s.n - 1;
+      r.pct = Math.round(((s.n - 1) + (ahora - s.desde) / (s.hasta - s.desde)) / 24 * 100);
+      return r;
+    }
+  }
+  for (i = 0; i < c.pausas.length; i++) {
+    var p = c.pausas[i];
+    if (ahora >= p.desde && ahora < p.hasta) { r.estado = 'pausa'; r.pausa = p; r.semana = p.antes; r.hechas = p.antes; r.pct = Math.round(p.antes / 24 * 100); return r; }
+  }
+  return r;
+}
+function genDia(d) { return d.toLocaleDateString('es-EC', { day: 'numeric', month: 'short' }).replace('.', ''); }
+function genRango(s) { return genDia(s.desde) + ' – ' + genDia(genMas(s.desde, 4)); }   // martes a sábado
+
+function genTarjeta(e) {
+  var num = GENERACION.numero + '.ª generación';
+  var titulo, sub, cifra3;
+  var restan = 24 - e.hechas - (e.estado === 'curso' ? 1 : 0);
+  if (e.estado === 'antes') { titulo = 'Empieza el ' + genDia(e.cal.semanas[0].desde); sub = 'Fase 1 · ' + GEN_FASES[0]; }
+  else if (e.estado === 'fin') { titulo = 'Ciclo completo'; sub = '24 semanas cumplidas'; }
+  else if (e.estado === 'pausa') { titulo = 'Pausa: ' + e.pausa.nombre; sub = 'Volvemos el ' + genDia(e.pausa.hasta) + ' con la semana ' + (e.semana + 1); }
+  else { titulo = 'Semana ' + e.semana + ' de 24'; sub = 'Fase ' + Math.ceil(e.semana / 4) + ' · ' + GEN_FASES[Math.ceil(e.semana / 4) - 1]; }
+  var celdas = e.cal.semanas.map(function (s) {
+    var cls = 'gv-c f' + s.fase + (s.n <= e.hechas ? ' hecha' : '') + (e.estado === 'curso' && s.n === e.semana ? ' hoy' : '');
+    return '<span class="' + cls + '" title="Semana ' + s.n + ': ' + s.entregable + '"></span>';
+  }).join('');
+  var bandas = GEN_FASES.map(function (f, i) {
+    var act = e.estado === 'curso' && Math.ceil(e.semana / 4) === i + 1;
+    return '<span class="gv-b' + (act ? ' act' : '') + (e.hechas >= (i + 1) * 4 ? ' ok' : '') + '">' + f + '</span>';
+  }).join('');
+  var esta = e.estado === 'curso' ? GEN_ENTREGABLES[e.semana - 1] : e.estado === 'pausa' ? GEN_ENTREGABLES[e.semana] : e.estado === 'antes' ? GEN_ENTREGABLES[0] : 'Graduación';
+  return '<div class="gv-top"><span class="gv-pill"><i></i>' + (e.estado === 'curso' ? 'En vivo' : e.estado === 'pausa' ? 'En pausa' : e.estado === 'fin' ? 'Completada' : 'Próximamente') + '</span><span class="gv-gen">' + num + ' · Quito</span></div>' +
+    '<div class="gv-main"><div><h3 class="gv-tit">' + titulo + '</h3><p class="gv-sub">' + sub + '</p></div>' +
+    '<div class="gv-pct"><b>' + e.pct + '<small>%</small></b><span>del ciclo</span></div></div>' +
+    '<div class="gv-barra" role="img" aria-label="Avance: ' + e.pct + ' % de las 24 semanas">' + celdas + '</div>' +
+    '<div class="gv-bandas" aria-hidden="true">' + bandas + '</div>' +
+    '<div class="gv-datos"><div><span>' + (e.estado === 'pausa' || e.estado === 'antes' ? 'Próximo entregable' : 'Entregable de esta semana') + '</span><b>' + esta + '</b></div>' +
+    '<div><span>El proyecto</span><b>' + (GENERACION.proyecto ? GENERACION.proyecto : (e.hechas >= 6 ? 'Elegido · pronto lo contamos' : 'Se elige en la semana 6')) + '</b></div>' +
+    '<div><span>Faltan</span><b>' + (e.estado === 'fin' ? 'Nada: ¡a graduarse!' : restan + (restan === 1 ? ' semana de clase' : ' semanas de clase')) + '</b></div></div>';
+}
+
+(function () {
+  try {
+    var e = genEstado();
+    var t = document.querySelectorAll('[data-gen-tarjeta]');
+    for (var i = 0; i < t.length; i++) t[i].innerHTML = genTarjeta(e);
+    // El mapa de 24 semanas de la portada marca dónde va la generación
+    var celdas = document.querySelectorAll('.ml-mapa .ml-c');
+    if (celdas.length === 24 && e.estado !== 'antes') {
+      for (var j = 0; j < 24; j++) {
+        if (j + 1 <= e.hechas) celdas[j].classList.add('ml-hecha');
+        if (e.estado === 'curso' && j + 1 === e.semana) { celdas[j].classList.add('ml-hoy'); celdas[j].setAttribute('aria-current', 'step'); }
+      }
+    }
+    // Línea de tiempo completa (página de la generación)
+    var lt = document.getElementById('gen-linea');
+    if (lt) {
+      var html = '', c = e.cal, pi = 0;
+      c.semanas.forEach(function (s, k) {
+        while (pi < c.pausas.length && c.pausas[pi].antes === k) {
+          var p = c.pausas[pi++];
+          html += '<li class="gl-pausa"><span>' + p.nombre + '</span><em>' + genDia(p.desde) + ' – ' + genDia(genMas(p.hasta, -3)) + ' · sin clases</em></li>';
+        }
+        if (k % 4 === 0) html += '<li class="gl-fase f' + s.fase + '"><b>Fase ' + s.fase + '</b> ' + GEN_FASES[s.fase - 1] + '</li>';
+        var est = s.n <= e.hechas ? 'hecha' : (e.estado === 'curso' && s.n === e.semana ? 'hoy' : 'prox');
+        html += '<li class="gl-sem ' + est + '"><span class="gl-n">' + s.n + '</span><div class="gl-tx"><b>' + s.entregable + '</b><em>' + genRango(s) +
+          (est === 'hoy' ? ' · <strong>estamos aquí</strong>' : est === 'hecha' ? ' · cumplida' : '') + '</em></div></li>';
+      });
+      lt.innerHTML = html;
+      var gp = document.getElementById('gen-proyecto');
+      if (gp) gp.textContent = GENERACION.proyecto || (e.hechas >= 6 ? 'Elegido · pronto lo contamos' : 'Se elige en la semana 6');
+      var cifras = document.getElementById('gen-cifras');
+      if (cifras) {
+        var hechasCur = e.hechas + (e.estado === 'curso' ? 1 : 0);
+        cifras.innerHTML =
+          '<div><b>' + e.hechas + '</b><span>' + (e.hechas === 1 ? 'semana cumplida' : 'semanas cumplidas') + '</span></div>' +
+          '<div><b>' + (e.hechas * 2) + '</b><span>sesiones en vivo</span></div>' +
+          '<div><b>' + Math.min(6, Math.floor(e.hechas / 4)) + ' de 6</b><span>fases superadas</span></div>' +
+          '<div><b>' + Math.max(0, 24 - hechasCur) + '</b><span>semanas por delante</span></div>';
+      }
+    }
+  } catch (err) { /* si algo falla, la página sigue igual sin el avance */ }
+})();
