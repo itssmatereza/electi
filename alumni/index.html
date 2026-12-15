@@ -315,7 +315,7 @@ html,body{background:#06122F}
 #alu .fin{text-align:center}
 #alu .fin h2{font-family:Pin;font-weight:400;font-size:clamp(50px,13vw,72px);line-height:1.1;margin:0;color:var(--gl)}
 #alu .fin>p{font-family:Cor;font-size:21px;line-height:1.5;color:rgba(245,239,228,.85);margin:6px auto 22px;max-width:460px}
-#alu .cred{display:block;width:100%;max-width:420px;margin:0 auto;box-shadow:0 30px 70px rgba(0,0,0,.5);aspect-ratio:4/5;background:#0E1C4E}
+#alu .cred{display:block;width:100%;max-width:400px;margin:0 auto;aspect-ratio:3/4;background:#F5EFE4}
 #alu .fin-acc{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:20px auto 0}
 #alu .fin-acc a,#alu .fin-acc button{display:block;text-decoration:none;font-family:Cin;font-weight:600;font-size:13px;letter-spacing:.24em;text-transform:uppercase;padding:18px;cursor:pointer;border:0}
 #alu .b1{background:linear-gradient(135deg,#F3D99B,#C9993F);color:var(--nv)}
@@ -391,7 +391,8 @@ html,body{background:#06122F}
 #alu .cred-3d.flota{animation:alu-flota 7s ease-in-out infinite}
 @keyframes alu-llega{from{opacity:0;transform:translateY(140px) rotateX(70deg) rotateZ(-10deg) scale(.7)}to{opacity:1;transform:none}}
 @keyframes alu-flota{0%,100%{transform:rotateX(4deg) rotateY(-8deg)}50%{transform:rotateX(-3deg) rotateY(8deg) translateY(-6px)}}
-#alu .cred{max-width:none;box-shadow:0 1px 0 #2a4a9a,0 2px 0 #1b3577,0 3px 0 #13286a,0 4px 0 #0c1d52,0 40px 70px -12px rgba(0,0,0,.65),0 0 60px -10px rgba(227,194,126,.25)}
+#alu .cred{max-width:none;box-shadow:0 1px 0 #EDE4D3,0 2px 0 #E2D6C1,0 3px 0 #D6C8AF,0 4px 0 #C9B99C,0 5px 0 #B9A684,0 44px 70px -14px rgba(0,0,0,.7),0 0 70px -10px rgba(227,194,126,.3)}
+#alu .cred-esc{max-width:380px}
 #alu .cred-brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;background:linear-gradient(115deg,transparent 20%,rgba(255,241,204,.75) calc(var(--gx,40%) - 8%),rgba(255,255,255,.9) var(--gx,40%),rgba(255,241,204,.6) calc(var(--gx,40%) + 8%),transparent 70%)}
 #alu .cred-pista{font-family:Cor;font-style:italic;font-size:16px;color:rgba(245,239,228,.55);margin:14px 0 0}
 #alu .b1{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 0 #8A6426,0 16px 30px -12px rgba(201,153,63,.6);transition:transform .15s}
@@ -578,10 +579,10 @@ html,body{background:#06122F}
     <section class="esc fin" data-cap="6">
       <h2>Gracias</h2>
       <p id="fin-txt">Una vez ELECTI, siempre ELECTI. Esta es tu credencial de alumni.</p>
-      <div class="cred-esc" id="cred-esc"><div class="cred-3d" id="cred-3d"><canvas class="cred" id="cred" width="1080" height="1350" role="img" aria-label="Tu credencial de alumni de ELECTI"></canvas><div class="cred-brillo" id="cred-brillo"></div></div></div>
+      <div class="cred-esc" id="cred-esc"><div class="cred-3d" id="cred-3d"><canvas class="cred" id="cred" width="900" height="1200" role="img" aria-label="Tu credencial de alumni de ELECTI"></canvas><div class="cred-brillo" id="cred-brillo"></div></div></div>
       <p class="cred-pista">Muévela con el dedo</p>
       <div class="fin-acc">
-        <button class="b1" type="button" id="descargar">Descargar mi credencial</button>
+        <button class="b1" type="button" id="descargar">Guardar para mis historias</button>
         <a class="b2" href="/generacion/">Conoce a la 6.ª generación</a>
       </div>
     </section>
@@ -739,49 +740,80 @@ html,body{background:#06122F}
   // Credencial de alumni (imagen para guardar o compartir)
   var sello=new Image(); sello.src='/assets/inauguracion/sello.png';
   function lineas(ctx,t,max){ var w=t.split(' '),out=[],l=''; w.forEach(function(p){ var x=l?l+' '+p:p; if(ctx.measureText(x).width>max&&l){out.push(l);l=p;}else l=x; }); if(l) out.push(l); return out; }
-  async function credencial(){
-    try{ await document.fonts.ready; await Promise.all(['600 40px Cin','500 40px Cin','italic 600 40px Cor','600 40px Cor','italic 500 40px Cor','40px Pin'].map(function(f){return document.fonts.load(f);})); }catch(e){}
-    var c=$('cred'), x=c.getContext('2d'), W=1080, H=1350;
-    var g=x.createRadialGradient(W/2,H*.3,50,W/2,H*.4,H); g.addColorStop(0,'#1B3B87'); g.addColorStop(.5,'#0F2763'); g.addColorStop(1,'#06122F');
-    x.fillStyle=g; x.fillRect(0,0,W,H);
-    var pg=x.createRadialGradient(W*.35,170,40,W/2,H*.55,H*.85); pg.addColorStop(0,'#FDFAF3'); pg.addColorStop(.55,'#F5EFE4'); pg.addColorStop(1,'#E9DFCC');
-    x.save(); x.shadowColor='rgba(0,0,0,.45)'; x.shadowBlur=60; x.shadowOffsetY=24; x.fillStyle=pg; x.fillRect(80,150,W-160,H-230); x.restore();
-    var oro=x.createLinearGradient(0,0,W,H); oro.addColorStop(0,'#8A6426'); oro.addColorStop(.35,'#D9B060'); oro.addColorStop(.5,'#F3D99B'); oro.addColorStop(.65,'#C9993F'); oro.addColorStop(1,'#8A6426');
-    x.strokeStyle=oro; x.lineWidth=3.5; x.strokeRect(106,176,W-212,H-282);
-    x.globalAlpha=.55; x.lineWidth=1.5; x.strokeRect(120,190,W-240,H-310); x.globalAlpha=1;
-    [[106,176,1,1],[W-106,176,-1,1],[106,H-106,1,-1],[W-106,H-106,-1,-1]].forEach(function(q){
+  var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function oroLineal(x,x0,y0,x1,y1){ var g=x.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,'#8A6426'); g.addColorStop(.35,'#D2A752'); g.addColorStop(.5,'#F0D58E'); g.addColorStop(.65,'#C9993F'); g.addColorStop(1,'#8A6426'); return g; }
+  function rombo(x,cx,cy,t,c){ x.save(); x.translate(cx,cy); x.rotate(Math.PI/4); x.fillStyle=c; x.fillRect(-t/2,-t/2,t,t); x.restore(); }
+  function espaciado(x,t,cx,y,esp){ var w=0,ch=t.split(''); ch.forEach(function(c){ w+=x.measureText(c).width+esp; }); w-=esp; var px=cx-w/2; x.textAlign='left'; ch.forEach(function(c){ x.fillText(c,px,y); px+=x.measureText(c).width+esp; }); x.textAlign='center'; }
+  // Dibuja la tarjeta de papel en (X,Y) con tamaño W×H
+  function tarjeta(x,X,Y,W,H){
+    var cx=X+W/2;
+    var pg=x.createRadialGradient(X+W*.3,Y,30,cx,Y+H*.55,H*.95); pg.addColorStop(0,'#FDFAF4'); pg.addColorStop(.55,'#F5EFE4'); pg.addColorStop(1,'#E8DDC9');
+    x.fillStyle=pg; x.fillRect(X,Y,W,H);
+    var oro=oroLineal(x,X,Y,X+W,Y+H), m=W*.034;
+    x.strokeStyle=oro; x.lineWidth=W*.0042; x.strokeRect(X+m,Y+m,W-2*m,H-2*m);
+    x.globalAlpha=.5; x.lineWidth=W*.0018; x.strokeRect(X+m*1.45,Y+m*1.45,W-2.9*m,H-2.9*m); x.globalAlpha=1;
+    var e=W*.05;
+    [[X+m,Y+m,1,1],[X+W-m,Y+m,-1,1],[X+m,Y+H-m,1,-1],[X+W-m,Y+H-m,-1,-1]].forEach(function(q){
       x.save(); x.translate(q[0],q[1]); x.scale(q[2],q[3]); x.fillStyle=oro;
-      x.beginPath(); x.moveTo(0,0); x.lineTo(46,0); x.lineTo(46,3.5); x.lineTo(3.5,3.5); x.lineTo(3.5,46); x.lineTo(0,46); x.closePath(); x.fill();
-      x.translate(26,26); x.rotate(Math.PI/4); x.fillRect(-6,-6,12,12); x.restore(); });
-    var dib=function(){
-      if(sello.complete && sello.naturalWidth) x.drawImage(sello,W/2-110,40,220,220);
-      x.textAlign='center'; x.fillStyle='#A47A35'; x.font='600 26px Cin'; x.fillText('E  L  E  C  T  I',W/2,330);
-      var oroT=x.createLinearGradient(W/2-220,0,W/2+220,0); oroT.addColorStop(0,'#8A6426'); oroT.addColorStop(.45,'#D9B060'); oroT.addColorStop(.55,'#E8C877'); oroT.addColorStop(1,'#8A6426');
-      x.fillStyle=oroT; x.font='130px Pin'; x.fillText('Alumni',W/2,478); x.fillStyle='#0E1C4E';
-      x.font='italic 600 64px Cor'; var n=lineas(x,datos.nombre,W-300); n.slice(0,2).forEach(function(l,k){ x.fillText(l,W/2,580+k*70); });
-      var y=580+Math.min(2,n.length)*70+10;
-      x.fillStyle='#A47A35'; x.font='500 26px Cin'; x.fillText((datos.generacion==='No estoy seguro'?'Generación ELECTI':datos.generacion).toUpperCase(),W/2,y);
-      y+=50; x.strokeStyle='#A47A35'; x.lineWidth=1.5; x.beginPath(); x.moveTo(W/2-150,y); x.lineTo(W/2-20,y); x.moveTo(W/2+20,y); x.lineTo(W/2+150,y); x.stroke();
-      x.save(); x.translate(W/2,y); x.rotate(Math.PI/4); x.fillStyle='#A47A35'; x.fillRect(-6,-6,12,12); x.restore();
-      y+=70;
-      if(datos.proyecto){ x.fillStyle='#4A4236'; x.font='italic 500 34px Cor'; x.fillText('Proyecto',W/2,y); x.fillStyle='#0E1C4E'; x.font='600 44px Cor'; x.fillText(datos.proyecto.slice(0,40),W/2,y+52); y+=120; }
-      var frase=datos.recuerdo||datos.sirvio||'';
-      if(frase){ x.fillStyle='#4A4236'; x.font='italic 500 36px Cor'; var ls=lineas(x,'«'+frase+'»',W-320);
-        if(ls.length>4){ ls=ls.slice(0,4); ls[3]=ls[3].replace(/\s*\S*$/,'')+'…»'; }
-        ls.forEach(function(l,k){ x.fillText(l,W/2,y+k*48); }); }
-      x.fillStyle='#A47A35'; x.font='500 22px Cin'; x.fillText('ELEGIDOS PARA LIDERAR',W/2,H-130);
-      x.fillStyle='rgba(245,239,228,.7)'; x.font='500 22px Cin'; x.fillText('ELECTI · ESCUELA DE LIDERAZGO',W/2,H-34);
-    };
-    if(sello.complete) dib(); else { sello.onload=dib; sello.onerror=dib; }
+      x.fillRect(0,0,e,W*.0042); x.fillRect(0,0,W*.0042,e); x.restore(); rombo(x,q[0]+q[2]*e*.55,q[1]+q[3]*e*.55,W*.012,'#B88A3A'); });
+    // Marca de agua del sello
+    if(sello.complete&&sello.naturalWidth){ x.save(); x.globalAlpha=.06; var sw=W*.78; x.drawImage(sello,cx-sw/2,Y+H*.5-sw/2,sw,sw); x.restore(); }
+    // Contenido, medido para centrarlo en la tarjeta
+    var u=W/900, nom=datos.nombre||'', fs=78*u, ln;
+    x.font='italic 600 '+fs+'px Cor';
+    while(true){ ln=lineas(x,nom,W*.8); if((ln.length<=2)||fs<52*u) break; fs-=4*u; x.font='italic 600 '+fs+'px Cor'; }
+    ln=ln.slice(0,2);
+    var frase=datos.recuerdo||datos.sirvio||'', fq=40*u, lq=[];
+    if(frase){ x.font='italic 500 '+fq+'px Cor'; lq=lineas(x,frase,W*.72); if(lq.length>5){ lq=lq.slice(0,5); lq[4]=lq[4].replace(/\s*\S*$/,'')+'…'; } }
+    var proy=(datos.proyecto||'').slice(0,42);
+    var alto=150*u+40*u+150*u+ln.length*fs*1.08+60*u+70*u+(proy?120*u:0)+(lq.length?70*u+lq.length*fq*1.32:0);
+    var y=Y+Math.max(H*.06,(H-alto-150*u)/2);
+    if(sello.complete&&sello.naturalWidth){ x.save(); x.shadowColor='rgba(60,40,10,.35)'; x.shadowBlur=24*u; x.shadowOffsetY=10*u; x.drawImage(sello,cx-75*u,y,150*u,150*u); x.restore(); }
+    y+=150*u+40*u;
+    x.textAlign='center'; x.fillStyle='#A47A35'; x.font='600 '+(24*u)+'px Cin'; espaciado(x,'ELECTI',cx,y,14*u);
+    y+=130*u; x.fillStyle=oroLineal(x,cx-230*u,0,cx+230*u,0); x.font=(140*u)+'px Pin'; x.fillText('Alumni',cx,y);
+    y+=20*u+fs; x.fillStyle='#0E1C4E'; x.font='italic 600 '+fs+'px Cor';
+    ln.forEach(function(l,k){ x.fillText(l,cx,y+k*fs*1.08); }); y+=(ln.length-1)*fs*1.08;
+    y+=56*u; x.fillStyle='#A47A35'; x.font='600 '+(23*u)+'px Cin';
+    espaciado(x,(datos.generacion==='No estoy seguro'?'GENERACIÓN ELECTI':datos.generacion.toUpperCase()),cx,y,6*u);
+    y+=42*u; x.strokeStyle=oro; x.lineWidth=1.6*u; x.beginPath(); x.moveTo(cx-170*u,y); x.lineTo(cx-22*u,y); x.moveTo(cx+22*u,y); x.lineTo(cx+170*u,y); x.stroke(); rombo(x,cx,y,12*u,'#B88A3A');
+    if(proy){ y+=62*u; x.fillStyle='#8A7F6C'; x.font='italic 500 '+(30*u)+'px Cor'; x.fillText('Proyecto',cx,y);
+      y+=52*u; x.fillStyle='#0E1C4E'; x.font='600 '+(46*u)+'px Cor'; x.fillText(proy,cx,y); }
+    if(lq.length){ y+=78*u; x.fillStyle='rgba(184,138,58,.45)'; x.font=(120*u)+'px Cor'; x.fillText('“',cx,y+18*u);
+      y+=30*u; x.fillStyle='#4A4236'; x.font='italic 500 '+fq+'px Cor'; lq.forEach(function(l,k){ x.fillText(l,cx,y+k*fq*1.32); }); }
+    var hoy=new Date();
+    x.fillStyle='#A47A35'; x.font='600 '+(19*u)+'px Cin'; espaciado(x,'ELEGIDOS PARA LIDERAR',cx,Y+H-m-58*u,5*u);
+    x.fillStyle='#8A7F6C'; x.font='italic 500 '+(24*u)+'px Cor'; x.fillText('Quito, '+MESES[hoy.getMonth()]+' de '+hoy.getFullYear(),cx,Y+H-m-24*u);
+  }
+  async function fuentes(){ try{ await document.fonts.ready; await Promise.all(['600 40px Cin','italic 600 40px Cor','600 40px Cor','italic 500 40px Cor','500 40px Cor','40px Pin'].map(function(f){return document.fonts.load(f);})); }catch(e){} }
+  async function credencial(){
+    await fuentes();
+    if(!sello.complete) await new Promise(function(r){ sello.onload=r; sello.onerror=r; });
+    var c=$('cred'), x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height); tarjeta(x,0,0,c.width,c.height);
     var p=datos.nombre.split(' ')[0];
-    $('fin-txt').textContent='Gracias, '+p+'. Una vez ELECTI, siempre ELECTI. Esta es tu credencial de alumni: guárdala o compártela.';
+    $('fin-txt').textContent='Gracias, '+p+'. Una vez ELECTI, siempre ELECTI. Esta es tu credencial de alumni: descárgala para tus historias.';
+  }
+  // Versión para historias (1080×1920): fondo azul, la tarjeta al centro
+  function historia(){
+    var c=document.createElement('canvas'); c.width=1080; c.height=1920; var x=c.getContext('2d');
+    var g=x.createRadialGradient(540,700,60,540,900,1300); g.addColorStop(0,'#1F4196'); g.addColorStop(.5,'#0F2763'); g.addColorStop(1,'#050F2B'); x.fillStyle=g; x.fillRect(0,0,1080,1920);
+    for(var k=0;k<70;k++){ var r=Math.random()*3+1; x.fillStyle='rgba(243,217,155,'+(Math.random()*.5+.15).toFixed(2)+')'; x.beginPath(); x.arc(Math.random()*1080,Math.random()*1920,r,0,7); x.fill(); }
+    x.textAlign='center'; x.fillStyle='#E3C27E'; x.font='600 26px Cin'; espaciado(x,'ELECTI · COMUNIDAD ALUMNI',540,200,9);
+    x.fillStyle='#F5EFE4'; x.font='130px Pin'; x.fillText('Soy alumni',540,345);
+    x.fillStyle='rgba(245,239,228,.82)'; x.font='italic 500 40px Cor'; x.fillText('Una vez ELECTI, siempre ELECTI.',540,430);
+    var W=820,H=1093,X=130,Y=520;
+    x.save(); x.shadowColor='rgba(0,0,0,.55)'; x.shadowBlur=80; x.shadowOffsetY=36; x.fillStyle='#F5EFE4'; x.fillRect(X,Y,W,H); x.restore();
+    x.fillStyle='#E4D9C5'; x.fillRect(X+10,Y+H,W-20,8); x.fillStyle='#D9CDB6'; x.fillRect(X+22,Y+H+8,W-44,7);
+    tarjeta(x,X,Y,W,H);
+    x.textAlign='center'; x.fillStyle='rgba(245,239,228,.75)'; x.font='italic 500 34px Cor'; x.fillText('electi.unionestudiantil.org',540,1790);
+    return c;
   }
   $('descargar').addEventListener('click',function(){
-    var c=$('cred');
-    c.toBlob(function(b){
-      var f=new File([b],'ELECTI-alumni.png',{type:'image/png'});
+    var nombre='ELECTI-alumni-'+(datos.nombre.split(' ')[0]||'credencial').normalize('NFD').replace(/[^\w]/g,'')+'.png';
+    historia().toBlob(function(b){
+      var f=new File([b],nombre,{type:'image/png'});
       if(navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f],title:'Alumni ELECTI'}).catch(function(){}); return; }
-      var a=document.createElement('a'); a.href=URL_obj(b); a.download='ELECTI-alumni.png'; document.body.appendChild(a); a.click(); a.remove();
+      var a=document.createElement('a'); a.href=URL_obj(b); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); },500);
     },'image/png');
   });
   function URL_obj(b){ return window.URL.createObjectURL(b); }
